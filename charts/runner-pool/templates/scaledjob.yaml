@@ -1,0 +1,92 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  pollingInterval: {{ .Values.pollingInterval }}
+  successfulJobsHistoryLimit: 20
+  failedJobsHistoryLimit: 20
+  rollout: { strategy: gradual }
+  {{- if .Values.burst.enabled }}
+  # KEDA caps the job count at maxReplicaCount before it takes the deduction
+  # off, so this has to be both pools added together.
+  maxReplicaCount: {{ add (int .Values.primaryRunners) (int .Values.burstRunners) }}
+  scalingStrategy:
+    strategy: custom
+    customScalingQueueLengthDeduction: {{ int .Values.primaryRunners }}
+    customScalingRunningJobPercentage: "1.0"
+  {{- else }}
+  maxReplicaCount: {{ int .Values.primaryRunners }}
+  {{- end }}
+  triggers:
+    - type: github-runner
+      metadata:
+        githubApiURL: {{ .Values.github.apiUrl }}
+        owner: {{ required "github.owner is required" .Values.github.owner }}
+        runnerScope: repo
+        repos: {{ required "github.repo is required" .Values.github.repo }}
+        labels: {{ .Values.runnerLabel }}
+        enableEtags: "true"
+      authenticationRef: { name: {{ .Release.Name }} }
+  jobTargetRef:
+    backoffLimit: 0
+    activeDeadlineSeconds: {{ int .Values.activeDeadlineSeconds }}
+    template:
+      metadata:
+        labels: { app: {{ .Release.Name }} }
+      spec:
+        serviceAccountName: {{ .Release.Name }}
+        automountServiceAccountToken: false
+        restartPolicy: Never
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1001
+          fsGroup: 1001
+          seccompProfile: { type: RuntimeDefault }
+        initContainers:
+          # The only container that can read the GitHub credential. It swaps it
+          # for a config that registers one runner for one job.
+          - name: register
+            image: {{ .Values.image }}
+            command: [bash, -euo, pipefail, -c]
+            args:
+              - |
+                jq -n --arg name "$RUNNER" --arg label "$LABEL" \
+                  '{name: $name, runner_group_id: 1, labels: [$label]}' |
+                curl -sS --fail-with-body --retry 3 --max-time 30 -X POST \
+                  -H @<(echo "Authorization: Bearer $(cat /credential/token)") \
+                  -H "Accept: application/vnd.github+json" \
+                  -d @- -o /tmp/answer "$API/repos/$REPO/actions/runners/generate-jitconfig" ||
+                  { jq -r '.message // .' /tmp/answer; exit 1; }
+                jq -er .encoded_jit_config /tmp/answer > /jit/config
+                echo "registered $RUNNER"
+            env:
+              - name: RUNNER
+                valueFrom: { fieldRef: { fieldPath: metadata.name } }
+              - { name: LABEL, value: {{ .Values.runnerLabel | quote }} }
+              - { name: API, value: {{ .Values.github.apiUrl | quote }} }
+              - { name: REPO, value: "{{ .Values.github.owner }}/{{ .Values.github.repo }}" }
+            securityContext: &restricted
+              allowPrivilegeEscalation: false
+              capabilities: { drop: [ALL] }
+            resources:
+              requests: { cpu: 50m, memory: 64Mi }
+            volumeMounts:
+              - { name: credential, mountPath: /credential, readOnly: true }
+              - { name: jit, mountPath: /jit }
+        containers:
+          - name: runner
+            image: {{ .Values.image }}
+            command: [bash, -c]
+            args: ['exec ./run.sh --jitconfig "$(cat /jit/config)"']
+            env:
+              - { name: CLUSTER_NAME, value: {{ .Values.clusterName | quote }} }
+            securityContext: *restricted
+            resources: {{- toYaml .Values.resources | nindent 14 }}
+            volumeMounts:
+              - { name: jit, mountPath: /jit, readOnly: true }
+        volumes:
+          - name: credential
+            secret: { secretName: {{ .Values.credentialSecret }} }
+          - name: jit
+            emptyDir: { medium: Memory }

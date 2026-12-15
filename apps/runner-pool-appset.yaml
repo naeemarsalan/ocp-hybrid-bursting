@@ -1,0 +1,41 @@
+# A pool of GitHub Actions runners on the primary cluster. To let it burst:
+#   oc -n openshift-gitops label applicationset runner-pool bursting.platform.io/enabled=true
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: runner-pool
+  namespace: openshift-gitops
+  annotations:
+    bursting.platform.io/type: runner
+spec:
+  generators:
+    - clusterDecisionResource:
+        configMapRef: acm-placement
+        labelSelector:
+          matchLabels:
+            cluster.open-cluster-management.io/placement: burst-primary
+        requeueAfterSeconds: 60
+  template:
+    metadata:
+      name: 'runner-pool-{{name}}'
+    spec:
+      project: default
+      destination:
+        server: '{{server}}'
+        namespace: runner-pool
+      source:
+        repoURL: git@github.com:naeemarsalan/ocp-hybrid-bursting.git
+        targetRevision: github-runners
+        path: charts/runner-pool
+        helm:
+          releaseName: runner-pool
+          parameters:
+            - { name: clusterName, value: '{{name}}' }
+            - { name: github.owner, value: naeemarsalan }
+            - { name: github.repo, value: ocp-hybrid-bursting }
+            - { name: runnerLabel, value: burstable }
+            - { name: primaryRunners, value: "4" }
+            - { name: burstRunners, value: "10" }
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [CreateNamespace=true]

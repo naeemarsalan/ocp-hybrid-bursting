@@ -1,0 +1,4 @@
+apiVersion: v2
+name: runner-pool
+description: GitHub Actions runners as a KEDA ScaledJob, one pod per job
+version: 0.1.0

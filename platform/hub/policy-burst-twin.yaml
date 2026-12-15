@@ -26,6 +26,7 @@ spec:
             {{- $ann := $as.metadata.annotations | default dict }}
             {{- $tpl := $as.spec.template }}
             {{- $target := index $ann "bursting.platform.io/target" | default $name }}
+            {{- $type := index $ann "bursting.platform.io/type" | default "web" }}
             {{- /* mustonlyhave replaces the spec. musthave would merge its lists, so a
                    changed source or annotation would be added next to the old one. */}}
             - complianceType: mustonlyhave
@@ -54,6 +55,21 @@ spec:
                       destination:
                         server: '{{ "{{server}}" }}'
                         namespace: {{ $tpl.spec.destination.namespace }}
+                      {{- if eq $type "runner" }}
+                      # A runner pool scales itself, so its twin is the same chart
+                      # with burst.enabled on and no burst-kit.
+                      source:
+                        repoURL: {{ $tpl.spec.source.repoURL }}
+                        targetRevision: {{ $tpl.spec.source.targetRevision }}
+                        path: {{ $tpl.spec.source.path }}
+                        helm:
+                          releaseName: {{ $tpl.spec.source.helm.releaseName }}
+                          parameters:
+                            {{- range $p := $tpl.spec.source.helm.parameters }}
+                            - {{ $p | toRawJson | toLiteral }}
+                            {{- end }}
+                            - { name: burst.enabled, value: 'true' }
+                      {{- else }}
                       sources:
                         - {{ $tpl.spec.source | toRawJson | toLiteral }}
                         - repoURL: git@github.com:naeemarsalan/ocp-hybrid-bursting.git
@@ -74,6 +90,7 @@ spec:
                         - group: apps
                           kind: Deployment
                           jsonPointers: [/spec/replicas]
+                      {{- end }}
                       syncPolicy:
                         automated: { prune: true, selfHeal: true }
                         syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true]
