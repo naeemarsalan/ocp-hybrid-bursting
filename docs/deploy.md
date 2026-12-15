@@ -24,7 +24,7 @@ Most failed installs come from something missing here, so run the checks before 
 
 | You need | Check |
 |---|---|
-| A hub with [ACM](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_management_for_kubernetes/2.15/html-single/gitops/index) and [OpenShift GitOps](https://docs.redhat.com/en/documentation/red_hat_openshift_gitops/1.20/html-single/installing_gitops/index) | `oc get csv -A \| grep -E 'advanced-cluster\|gitops'` |
+| A hub with [ACM](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_management_for_kubernetes/2.15/html-single/gitops/index) and [OpenShift GitOps](https://docs.redhat.com/en/documentation/red_hat_openshift_gitops/1.20/html-single/installing_gitops/index) | Both operators show Succeeded in `oc get csv -A` |
 | A primary and a burst cluster, both imported into ACM | `oc get managedclusters` shows both Available |
 | The `application-manager` add-on on both | `oc get managedclusteraddon -n <cluster>` |
 | The hub managing itself as `local-cluster`, with the `config-policy-controller` and `governance-policy-framework` add-ons. The burst policy runs there | `oc get managedclusteraddon -n local-cluster` |
@@ -49,13 +49,16 @@ The [reference build](lab.md) has the hub on the primary. If you renamed `local-
 
 On ROSA, OSD or ARO, read [docs/platforms.md](platforms.md) first. It affects which metric you can scale on.
 
-These variables are used all the way through:
+The commands are for a Linux shell. On macOS, use `sed -i ''` in place of `sed -i`.
+
+These variables are used all the way through. Set them again in every new terminal:
 
 ```bash
 HUB=<hub context>            # from: oc config get-contexts
 BURST=<burst cluster context>
 PRIMARY_NAME=<primary>       # ManagedCluster names in ACM, local-cluster if it's the hub
 BURST_NAME=<burst>
+APP=burst-demo               # ApplicationSet, namespace and Deployment name
 APP_HOST=app.example.com
 PROM=https://prometheus.example.com
 REPO=https://git.example.com/team/cluster-bursting.git
@@ -65,7 +68,13 @@ REPO=https://git.example.com/team/cluster-bursting.git
 
 Argo CD deploys from Git, so the cluster only ever sees what's in your repo. The files ship with example addresses, and they have to be yours before anything is applied.
 
-Copy this repo to your own Git server and put your values in:
+Copy this repo to your own Git server. Check the variables are set, because an empty one would blank out the files. This should print three values and no error:
+
+```bash
+echo "${REPO:?}" "${PROM:?}" "${APP_HOST:?}"
+```
+
+Then put your values in:
 
 ```bash
 sed -i "s|git@github.com:naeemarsalan/ocp-hybrid-bursting.git|$REPO|" \
@@ -77,10 +86,12 @@ git commit -am "Set our repo, Prometheus and hostname" && git push
 
 If the repo is private, Argo CD needs a [repository secret](https://argo-cd.readthedocs.io/en/stable/operator-manual/declarative-setup/#repositories) in `openshift-gitops`. A read-only deploy key is enough.
 
-**Check:** this should print nothing.
+**Check:** the first command prints nothing, the second shows your values, and the third doesn't say `ahead`.
 
 ```bash
 grep -rn 'naeemarsalan\|172.16' --include=*.yaml apps charts platform/hub
+grep -rnE "repoURL:|prometheus.url|^host:" apps platform/hub charts/demo-app/values.yaml
+git status -sb
 ```
 
 ## 2. Set up the hub
@@ -131,7 +142,7 @@ This is the [Custom Metrics Autoscaler](https://docs.redhat.com/en/documentation
 
 ```bash
 oc --context $BURST apply -f platform/burst-cluster/keda.yaml
-oc --context $BURST -n openshift-keda get csv -w      # wait for Succeeded, then Ctrl-C
+oc --context $BURST -n openshift-keda get csv -w      # wait for custom-metrics-autoscaler to say Succeeded, then Ctrl-C
 oc --context $BURST apply -f platform/burst-cluster/kedacontroller.yaml
 ```
 
@@ -150,7 +161,10 @@ Prometheus holds the number that starts a burst. If one cluster's metrics are mi
 Nothing to install. You're checking that the two series the query uses are there, from both clusters, with a `cluster` label that matches the ManagedCluster names:
 
 ```bash
-q() { curl -sG "$PROM/api/v1/query" -H "Authorization: Bearer $TOKEN" --data-urlencode "query=$1"; echo; }
+q() { curl -sG "$PROM/api/v1/query" "${AUTH[@]}" --data-urlencode "query=$1"; echo; }
+
+# only if it needs a token or has a private CA
+AUTH=(-H "Authorization: Bearer $(cat ./token)" --cacert ./ca.crt)
 
 q 'count by (cluster) (haproxy_backend_http_responses_total)'
 q 'count by (cluster) (kube_deployment_spec_replicas)'
@@ -158,19 +172,21 @@ q 'count by (cluster) (kube_deployment_spec_replicas)'
 
 **Check:** both answers name both clusters, spelled as in `oc get managedclusters`.
 
-If your Prometheus needs a token, the burst cluster needs it too. Create it in the app's namespace:
+If your Prometheus needs a token, the burst cluster needs it too. Do this for every app, in the app's own namespace:
 
 ```bash
-oc --context $BURST create namespace burst-demo
-oc --context $BURST -n burst-demo create secret generic burst-prometheus \
+oc --context $BURST create namespace $APP
+oc --context $BURST -n $APP create secret generic burst-prometheus \
   --from-file=token=./token --from-file=ca.crt=./ca.crt
 ```
 
-Then add one line to [policy-burst-twin.yaml](../platform/hub/policy-burst-twin.yaml), straight after `prometheus.url` and with the same indent:
+Then, once, add a line to [policy-burst-twin.yaml](../platform/hub/policy-burst-twin.yaml), straight after `prometheus.url` and with the same indent:
 
 ```yaml
 - { name: prometheus.authSecret, value: burst-prometheus }
 ```
+
+Commit that change as well, so Git matches what you apply in step 7.
 
 Settings: [Prometheus](components.md#prometheus).
 
@@ -178,8 +194,18 @@ Settings: [Prometheus](components.md#prometheus).
 
 Get the app working normally first. If it isn't healthy at home, bursting only gives you a second broken copy.
 
+Only if the hub is also your primary, let Argo CD write to the app's namespace first. Its default role on the hub can't create Deployments, Services or Routes:
+
 ```bash
-oc --context $HUB apply -f apps/burst-demo-appset.yaml
+oc --context $HUB create namespace $APP
+oc --context $HUB -n $APP create rolebinding argocd-admin --clusterrole=admin \
+  --serviceaccount=openshift-gitops:openshift-gitops-argocd-application-controller
+```
+
+Then deploy it:
+
+```bash
+oc --context $HUB apply -f apps/$APP-appset.yaml
 ```
 
 This is an ordinary [ApplicationSet](../apps/burst-demo-appset.yaml). There's no bursting yet.
@@ -187,10 +213,12 @@ This is an ordinary [ApplicationSet](../apps/burst-demo-appset.yaml). There's no
 **Check:** the Application is Synced and Healthy, and the primary's router answers 200 for the global name.
 
 ```bash
-oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep burst-demo
+oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep $APP
 curl -sk -o /dev/null -w '%{http_code}\n' \
   --resolve $APP_HOST:443:<primary-router-ip> https://$APP_HOST/healthz
 ```
+
+The `-k` skips the certificate check, because the demo chart uses the router's default certificate. For a real app, put a certificate for the global name on the Route and run it without `-k`.
 
 Settings: [The app](components.md#the-app).
 
@@ -212,11 +240,13 @@ Create one service for `app.example.com` with both routers as members. The burst
 
 No GSLB to hand? Use [HAProxy](components.md#haproxy-the-open-source-option) on a host outside both clusters.
 
-**Check:** the primary member is up, the burst member is down, and the name resolves to the primary only.
+**Check:** the primary member is up and the burst member is down. With a DNS-based GSLB, the name resolves to the primary only:
 
 ```bash
 dig +short $APP_HOST
 ```
+
+With HAProxy the name always resolves to HAProxy itself, so look at its stats page instead, `http://<haproxy>:8404/`.
 
 ## 7. Install the burst policy
 
@@ -239,7 +269,7 @@ oc --context $HUB -n openshift-gitops get policy burst-twin-generator
 This is the only thing an app team does to turn bursting on. The optional probe then proves the wiring works, before you need it.
 
 ```bash
-oc --context $HUB -n openshift-gitops label applicationset burst-demo bursting.platform.io/enabled=true
+oc --context $HUB -n openshift-gitops label applicationset $APP bursting.platform.io/enabled=true
 ```
 
 Give it a minute or two. The policy writes the twin, Argo CD syncs it to the burst cluster, KEDA takes the app to zero, and the probe runs. If you don't want the probe, [turn it off](verification.md) before you add the label.
@@ -247,10 +277,16 @@ Give it a minute or two. The policy writes the twin, Argo CD syncs it to the bur
 **Check:** the twin is Synced, the ScaledObject is Ready at 0 pods, and the probe, if it's on, ends with `ALL CHECKS PASSED`.
 
 ```bash
-oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep burst-demo-burst
-oc --context $BURST -n burst-demo get deploy,scaledobject      # 0 pods, READY True, ACTIVE False
-oc --context $BURST -n burst-demo logs job/burst-demo-burst-probe
+oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep $APP-burst
+oc --context $BURST -n $APP get deploy,scaledobject      # 0 pods, READY True, ACTIVE False
+
+# the probe starts after the sync, so wait for it
+until oc --context $BURST -n $APP get job $APP-burst-probe >/dev/null 2>&1; do sleep 5; done
+oc --context $BURST -n $APP wait --for=condition=complete job/$APP-burst-probe --timeout=10m
+oc --context $BURST -n $APP logs job/$APP-burst-probe
 ```
+
+The Application can say Synced and Healthy before the probe has finished, so go by the probe's own result.
 
 If the probe fails, its last line names the broken layer:
 
@@ -273,7 +309,12 @@ The demo app declares 10 requests/s per pod and runs 2 pods, so anything over 20
 
 ```bash
 python3 scripts/loadgen.py http://$APP_HOST/ $APP_HOST 10:150 60:420 10:540
-oc --context $BURST -n burst-demo get deploy,hpa -w      # in a second terminal
+```
+
+It takes about 18 minutes. Watch the burst cluster from a second terminal while it runs:
+
+```bash
+watch -n5 "oc --context $BURST -n $APP get deploy,hpa"
 ```
 
 With a DNS-based GSLB, one load generator sits behind one resolver and will mostly hit one site. Run it from several places that use different resolvers, and add the results up.
@@ -297,14 +338,18 @@ The demo app proves the platform. These are the things that change when the app 
 2. Load test one pod and set `bursting.platform.io/rps-per-pod` to what it handles inside your latency target.
 3. Set `bursting.platform.io/max-replicas` to what the burst cluster can hold.
 4. Put any Secret or ConfigMap that isn't in the chart on the burst cluster. The twin only brings what's in the chart.
-5. Repeat steps 5, 6, 8 and 9.
+5. Copy `apps/burst-demo-appset.yaml` to `apps/<app>-appset.yaml`. Change the ApplicationSet name, the template name, the namespace, `releaseName`, the repo and path, and the two annotations.
+6. If the Deployment or the Route isn't named after the ApplicationSet, add the `bursting.platform.io/target` and `bursting.platform.io/route` annotations.
+7. Set `APP` and `APP_HOST` to the new names and repeat steps 5, 6, 8 and 9. If Prometheus needs a token, create the Secret from step 4 in the new namespace too.
+
+To try it with a second copy of the demo app, keep the repo and path and add `- { name: host, value: <hostname> }` under `helm.parameters`.
 
 ## Turning it off
 
-For one app, remove the label. Everything on the burst cluster is pruned except the empty namespace:
+For one app, remove the label. Everything Argo CD created on the burst cluster is pruned. The namespace stays, and so does anything you made by hand, such as the token Secret:
 
 ```bash
-oc --context $HUB -n openshift-gitops label applicationset burst-demo bursting.platform.io/enabled-
+oc --context $HUB -n openshift-gitops label applicationset $APP bursting.platform.io/enabled-
 ```
 
 To remove the lot, see [Tear down](lab.md#tear-down).

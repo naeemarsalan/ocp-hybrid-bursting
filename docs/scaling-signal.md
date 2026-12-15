@@ -73,7 +73,7 @@ The defaults are a reasonable start. Change one at a time and repeat the load te
 | `pollingInterval` | 15 s | How often KEDA asks while at zero |
 | `activationThreshold` | 1 | Overflow needed to go from 0 to 1. Raise it if you get one-pod bursts you don't want |
 | Scale-down stabilisation | 120 s | How long the HPA waits out a dip |
-| `cooldownPeriod` | 120 s | How long the last pod stays after demand has gone. Only applies to the step to zero |
+| `cooldownPeriod` | 120 s | The least time after demand has gone before KEDA goes to zero |
 | `fallbackReplicas` | 0 | What KEDA runs after three failed queries |
 
 `rps-per-pod` is the one to spend time on. Load test a single pod and take the rate where latency is still inside your target, not the rate where it falls over.

@@ -55,6 +55,14 @@ Good for proving the design, and fine to keep if one load balancer in the reques
 
 To run it, copy the config to `/etc/haproxy-burst/` and [the unit](../platform/haproxy/haproxy-burst.service) to `/etc/systemd/system/`, then `systemctl enable --now haproxy-burst`.
 
+The file serves one app. For each extra app, add a backend with its own `hdr Host`, `sni` and `check-sni`, and send traffic to it by name:
+
+```
+use_backend app-x if { hdr(host) -i app-x.example.com }
+```
+
+Without that, a second app follows the first one's health check.
+
 ### Open source with DNS
 
 Two options if you want real GSLB behaviour. Neither is set up in this repo, so treat them as a starting point:
@@ -70,6 +78,7 @@ It supplies the one number KEDA scales on. Missing or late data means no burst, 
 
 | Setting | Value | Level | Why |
 |---|---|---|---|
+| Address | `prometheus.url` in [the policy](../platform/hub/policy-burst-twin.yaml) | Required | KEDA and the probe both query it |
 | Series | `haproxy_backend_http_responses_total` from both clusters, `kube_deployment_spec_replicas` from the primary | Required | They're the query |
 | `cluster` label | The ACM ManagedCluster name | Required | It keeps the burst copy out of the capacity figure |
 | Reachable from the burst cluster | From the app's namespace and from `openshift-keda` | Required | The probe tests the first, KEDA uses the second |
@@ -89,11 +98,14 @@ The ones starting `bursting.platform.io/` are annotations on the ApplicationSet.
 |---|---|---|---|
 | `bursting.platform.io/rps-per-pod` | 50 | Required | Sets both when bursting starts and how many pods run. Take it from a load test |
 | `bursting.platform.io/max-replicas` | 10 | Required | Your cost ceiling. Keep it inside what the burst cluster can hold |
-| `cooldownPeriod` | 120 s | Important | How long the last pod stays. Longer rides out a dip, shorter costs less |
+| `cooldownPeriod` | 120 s | Important | The least time after demand ends before KEDA goes to zero. Longer rides out a dip, shorter costs less |
 | `fallbackReplicas` | 0 | Important | What happens if Prometheus goes away mid-burst. 0 drops the burst copy, any other number holds it there |
+| `bursting.platform.io/target`, `/route` and `/host` | The ApplicationSet's name, and the Route's own host | Required if the names differ | They tell KEDA which Deployment to scale and which Route to count |
+| HPA scale-down | 120 s wait, then half the pods a minute | Nice to have | Set in [scaledobject.yaml](../charts/burst-kit/templates/scaledobject.yaml). Slower avoids bouncing on uneven load |
 | `window` | 2m | Important | Shorter reacts sooner and is jumpier |
 | `activationThreshold` | 1 | Nice to have | Raise it if you get one-pod bursts you don't want |
 | `bursting.platform.io/probe` | on | Nice to have | An annotation. Checks the wiring after each sync and every 10 minutes. [What it covers](verification.md) |
+| `probe.image` | `ose-cli` from registry.redhat.io | Required if the probe is on | The burst cluster has to be able to pull it |
 | `pollingInterval` | 15 s | Nice to have | Only matters for the first pod |
 
 ## ACM and Argo CD
@@ -106,6 +118,7 @@ They turn the label into a running copy on the right cluster. They're only neede
 | Hub manages itself | `local-cluster` present, with the policy add-ons | Required | The policy that creates the burst copy runs on the hub |
 | Hub on its own cluster | Separate from the primary | Important | If they share a cluster, losing the primary means losing the hub too. [What changes](deploy.md#where-the-hub-sits) |
 | Role labels | One `primary`, one `target` | Required | Two targets would each size for the whole overflow |
+| Argo CD permissions on the hub | `admin` on the app's namespace | Required if the hub is the primary | Its default role there can't create Deployments, Services or Routes. [How](deploy.md#5-deploy-the-app-to-the-primary) |
 | Repository access | Argo CD can read the app repo and this one | Required | The twin uses both |
 | Placement tolerations | `unreachable` and `unavailable`, already in the file | Important | Without them, a short loss of contact with the hub deletes the app. [It happened](lab.md#when-the-burst-cluster-dropped-off-the-hub) |
 | `targetRevision` for `burst-kit` | A tag, not `main` | Important | Every push to `main` goes to every bursting app at once |
@@ -125,7 +138,7 @@ The burst copy is the same chart on a different cluster, so anything the app qui
 | Image | Pullable from the burst cluster | Required | A registry only the primary can reach is found out mid-burst |
 | Secrets and config | On the burst cluster before the label | Required | The twin only brings what's in the chart |
 | Readiness probe | On the Deployment | Important | Without one, the router sends traffic to a pod that's still starting |
-| Certificate | For the global name, on both Routes | Important | The GSLB sends users straight to either router |
+| Certificate | For the global name, on both Routes | Required for HTTPS users | The GSLB sends users straight to either router |
 | Resource requests | Set from the load test | Important | The scheduler and the node autoscaler both work from them |
 | Clean shutdown | Finish open requests on SIGTERM | Important | Pods leave at every scale-in, not only at the end |
 | Small image | As small as you can | Nice to have | It's most of the cold start |

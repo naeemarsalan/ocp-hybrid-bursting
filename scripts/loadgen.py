@@ -13,7 +13,8 @@ def hit():
     try:
         req = urllib.request.Request(url, headers={"Host": host, "Connection": "close"})
         body = urllib.request.urlopen(req, timeout=5).read().decode()
-        key = re.search(r"cluster=(\S+)", body).group(1)
+        m = re.search(r"cluster=(\S+)", body)
+        key = m.group(1) if m else "ok"
     except Exception as e:  # noqa: BLE001
         key = "ERROR:" + getattr(e, "reason", type(e).__name__).__str__()[:30]
     with lock:

@@ -28,7 +28,7 @@ If you only run two of these, run 6 and 7. Test 6 is the whole design: traffic h
 python3 scripts/loadgen.py http://<vip>/ app.example.com 10:150 60:420 10:540
 ```
 
-It counts requests per site by reading `cluster=<name>` out of the response body, which is what the demo app returns. Anything else is counted as an error, so for your own app change that line or use your usual load tool.
+It counts requests per site by reading `cluster=<name>` out of the response body, which is what the demo app returns. Other apps are counted as `ok`, so you get errors and totals but not the split between sites.
 
 ## Part 2: your GSLB
 

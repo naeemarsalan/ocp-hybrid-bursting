@@ -68,7 +68,7 @@ oc label managedcluster <primary> bursting.platform.io/role=primary
 oc label managedcluster <burst>   bursting.platform.io/role=target
 ```
 
-Take the app label off and the twin, the burst copy and the probe are all pruned. In the reference build the twin was gone in 7 seconds.
+Take the app label off and the twin, the burst copy and the probe are all pruned. In the reference build that took between 7 and 21 seconds.
 
 ## Why it's built this way
 
