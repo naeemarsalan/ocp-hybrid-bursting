@@ -1,5 +1,0 @@
-replicas: 2
-clusterName: unknown
-# Global hostname. The Route on every cluster uses it (see docs/load-balancing.md).
-host: burst-demo.172.16.1.154.nip.io
-image: nginxinc/nginx-unprivileged:1.27-alpine

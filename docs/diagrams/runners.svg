@@ -24,8 +24,8 @@
 <text x="244.0" y="242" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">ApplicationSet</text>
 <path d="M4 6H34L60 32L34 58L4 28Z M18 18A3 3 0 1 1 17.9 18Z" transform="translate(96 278)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="184" y="292" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">the runner pool</text>
-<text x="184" y="325" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">enabled=true</text>
-<text x="184" y="358" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">type=runner</text>
+<text x="184" y="325" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">runners=true</text>
+<text x="184" y="358" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">holds both pool sizes</text>
 <rect x="115.0" y="414" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
 <text x="244.0" y="442" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">one label</text>
 <rect x="483" y="200" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
@@ -133,5 +133,5 @@
 <text x="1110.0" y="518" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">runner pool, burst on</text>
 <text x="132" y="1226" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">always</text>
 <text x="306" y="1226" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">only while bursting</text>
-<text x="2110" y="1226" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="end">Numbers match the walkthrough in the text</text>
+<text x="2110" y="1226" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="end">Numbers match the walkthrough in the README</text>
 </svg>

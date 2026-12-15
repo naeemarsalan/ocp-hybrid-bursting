@@ -1,4 +1,0 @@
-apiVersion: v2
-name: demo-app
-description: Stateless sample app. Knows nothing about bursting.
-version: 0.1.0

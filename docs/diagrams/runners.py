@@ -9,7 +9,7 @@ d = Diagram(2172, 1300, "Bursting GitHub Actions runners with one label",
 C = [62, 483, 904, 1325, 1746]
 
 d.heading(62, 168, "Turning it on, from the hub")
-app = d.card(C[0], 200, "ApplicationSet", "label", ["the runner pool", "`enabled=true", "`type=runner"], "one label", 1)
+app = d.card(C[0], 200, "ApplicationSet", "label", ["the runner pool", "`runners=true", "holds both pool sizes"], "one label", 1)
 pol = d.card(C[1], 200, "ACM policy", "doc", ["finds the label", "writes a twin: same", "chart, burst turned on"], "twin generated", 2)
 plc = d.card(C[2], 200, "Placement", "target", ["picks the burst cluster", "`role=target", "owned by platform team"], "where it may burst", 3)
 arg = d.card(C[3], 200, "Argo CD", "sync", ["syncs the pool to the", "primary and the twin to", "the burst cluster"], "twin synced", 4)
@@ -45,5 +45,5 @@ d.link(f"M{arg['l'] + 24} {arg['b'] + 8}V510Q{arg['l'] + 24} 530 {arg['l'] + 4} 
 d.note(kb["cx"] + 24, 518, "runner pool, burst on")
 
 d.legend(62, 1220, [("always", {}), ("only while bursting", {"dash": True})])
-d.note(2110, 1226, "Numbers match the walkthrough in the text", "end")
+d.note(2110, 1226, "Numbers match the walkthrough in the README", "end")
 d.save("runners.svg")

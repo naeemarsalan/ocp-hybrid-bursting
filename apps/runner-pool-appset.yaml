@@ -1,12 +1,10 @@
 # A pool of GitHub Actions runners on the primary cluster. To let it burst:
-#   oc -n openshift-gitops label applicationset runner-pool bursting.platform.io/enabled=true
+#   oc -n openshift-gitops label applicationset runner-pool bursting.platform.io/runners=true
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
   name: runner-pool
   namespace: openshift-gitops
-  annotations:
-    bursting.platform.io/type: runner
 spec:
   generators:
     - clusterDecisionResource:

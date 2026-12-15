@@ -1,0 +1,27 @@
+# A normal build on the burstable pool: check out, install a toolchain, run.
+name: runner-example
+on:
+  push:
+    branches: [github-runners]
+    paths: [.github/workflows/runner-example.yaml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: burstable
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Use the toolchain
+        run: node -e 'console.log("node", process.version, "on", process.env.CLUSTER_NAME)'
+      - name: What this runner has
+        run: |
+          id
+          for t in git curl jq python3 gcc make unzip docker; do command -v $t || echo "no $t"; done
+          docker info >/dev/null 2>&1 && echo "docker works" || echo "no docker daemon"
+          sudo -n true 2>/dev/null && echo "sudo works" || echo "no sudo"
+          ls /credential 2>/dev/null && echo "credential visible" || echo "credential not visible"
+          ls /var/run/secrets/kubernetes.io 2>/dev/null && echo "cluster token visible" || echo "no cluster token"
+          df -h . | tail -1

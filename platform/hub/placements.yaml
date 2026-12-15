@@ -5,7 +5,7 @@ kind: Placement
 metadata: { name: burst-primary, namespace: openshift-gitops }
 spec:
   # Without these, a cluster that briefly loses contact with the hub drops out
-  # of the decision and Argo CD deletes the app from it.
+  # of the decision and Argo CD deletes the runner pool from it.
   tolerations:
     - { key: cluster.open-cluster-management.io/unreachable, operator: Exists }
     - { key: cluster.open-cluster-management.io/unavailable, operator: Exists }
@@ -19,7 +19,7 @@ kind: Placement
 metadata: { name: burst-targets, namespace: openshift-gitops }
 spec:
   # Without these, a cluster that briefly loses contact with the hub drops out
-  # of the decision and Argo CD deletes the app from it.
+  # of the decision and Argo CD deletes the runner pool from it.
   tolerations:
     - { key: cluster.open-cluster-management.io/unreachable, operator: Exists }
     - { key: cluster.open-cluster-management.io/unavailable, operator: Exists }
@@ -35,7 +35,7 @@ kind: Placement
 metadata: { name: burst-clusters, namespace: openshift-gitops }
 spec:
   # Without these, a cluster that briefly loses contact with the hub drops out
-  # of the decision and Argo CD deletes the app from it.
+  # of the decision and Argo CD deletes the runner pool from it.
   tolerations:
     - { key: cluster.open-cluster-management.io/unreachable, operator: Exists }
     - { key: cluster.open-cluster-management.io/unavailable, operator: Exists }

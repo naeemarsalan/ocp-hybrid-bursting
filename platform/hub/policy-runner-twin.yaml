@@ -1,0 +1,93 @@
+# For every ApplicationSet labelled bursting.platform.io/runners=true, create
+# <name>-burst: the same chart with burst.enabled=true, placed on the clusters
+# selected by Placement burst-targets.
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: burst-runner-twin
+  namespace: openshift-gitops
+spec:
+  disabled: false
+  remediationAction: enforce
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: burst-runner-twin
+        spec:
+          remediationAction: enforce
+          severity: medium
+          pruneObjectBehavior: DeleteIfCreated
+          evaluationInterval: { compliant: 15s, noncompliant: 15s }
+          object-templates-raw: |
+            {{- range $as := (lookup "argoproj.io/v1alpha1" "ApplicationSet" "openshift-gitops" "" "bursting.platform.io/runners=true").items }}
+            {{- $name := $as.metadata.name }}
+            {{- $spec := $as.spec.template.spec }}
+            {{- /* mustonlyhave replaces the spec. musthave would merge its lists, so a
+                   changed parameter would be added next to the old one. */}}
+            - complianceType: mustonlyhave
+              metadataComplianceType: musthave
+              objectDefinition:
+                apiVersion: argoproj.io/v1alpha1
+                kind: ApplicationSet
+                metadata:
+                  name: {{ $name }}-burst
+                  namespace: openshift-gitops
+                  labels:
+                    bursting.platform.io/twin-of: {{ $name }}
+                spec:
+                  generators:
+                    - clusterDecisionResource:
+                        configMapRef: acm-placement
+                        labelSelector:
+                          matchLabels:
+                            cluster.open-cluster-management.io/placement: burst-targets
+                        requeueAfterSeconds: 60
+                  template:
+                    metadata:
+                      name: '{{ $name }}-burst-{{ "{{name}}" }}'
+                    spec:
+                      project: {{ $spec.project }}
+                      destination:
+                        server: '{{ "{{server}}" }}'
+                        namespace: {{ $spec.destination.namespace }}
+                      source:
+                        repoURL: {{ $spec.source.repoURL }}
+                        targetRevision: {{ $spec.source.targetRevision }}
+                        path: {{ $spec.source.path }}
+                        helm:
+                          releaseName: {{ $spec.source.helm.releaseName }}
+                          parameters:
+                            {{- range $p := $spec.source.helm.parameters }}
+                            - {{ $p | toRawJson | toLiteral }}
+                            {{- end }}
+                            - { name: burst.enabled, value: 'true' }
+                      syncPolicy:
+                        automated: { prune: true, selfHeal: true }
+                        syncOptions: [CreateNamespace=true]
+            {{- end }}
+---
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata: { name: burst-hub, namespace: openshift-gitops }
+spec:
+  # Without these, a cluster that briefly loses contact with the hub drops out
+  # of the decision. Here that would remove the policy, and its twins with it.
+  tolerations:
+    - { key: cluster.open-cluster-management.io/unreachable, operator: Exists }
+    - { key: cluster.open-cluster-management.io/unavailable, operator: Exists }
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchLabels: { local-cluster: "true" }
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: PlacementBinding
+metadata: { name: burst-runner-twin, namespace: openshift-gitops }
+placementRef:
+  apiGroup: cluster.open-cluster-management.io
+  kind: Placement
+  name: burst-hub
+subjects:
+  - { apiGroup: policy.open-cluster-management.io, kind: Policy, name: burst-runner-twin }
