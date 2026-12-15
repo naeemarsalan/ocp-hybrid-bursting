@@ -2,6 +2,10 @@ apiVersion: keda.sh/v1alpha1
 kind: ScaledJob
 metadata:
   name: {{ .Release.Name }}
+  {{- if and (not .Values.burst.enabled) (eq (int .Values.primaryRunners) 0) }}
+  annotations:
+    autoscaling.keda.sh/paused: "true"
+  {{- end }}
 spec:
   pollingInterval: {{ .Values.pollingInterval }}
   successfulJobsHistoryLimit: 20
@@ -16,7 +20,8 @@ spec:
     customScalingQueueLengthDeduction: {{ int .Values.primaryRunners }}
     customScalingRunningJobPercentage: "1.0"
   {{- else }}
-  maxReplicaCount: {{ int .Values.primaryRunners }}
+  # KEDA won't accept 0, so a primary pool of 0 is paused instead.
+  maxReplicaCount: {{ max 1 (int .Values.primaryRunners) }}
   {{- end }}
   triggers:
     - type: github-runner

@@ -3,7 +3,7 @@ github:
   repo: ""
   apiUrl: https://api.github.com
 runnerLabel: burstable        # what workflows put in runs-on
-primaryRunners: 4             # most jobs the primary runs at once
+primaryRunners: 4             # most jobs the primary runs at once, 0 pauses it
 burstRunners: 10              # most jobs the burst cluster runs at once
 burst:
   enabled: false              # the ACM policy sets this to true on the burst cluster
