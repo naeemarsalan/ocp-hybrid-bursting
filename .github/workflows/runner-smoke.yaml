@@ -1,0 +1,20 @@
+# 5 jobs at once on the burstable pool. Each prints the cluster it ran on.
+# Runs when this file changes. To run it again: gh run rerun <run id>
+name: runner-smoke
+on:
+  push:
+    branches: [github-runners]
+    paths: [.github/workflows/runner-smoke.yaml]
+permissions: {}
+jobs:
+  where:
+    runs-on: burstable
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5]
+    steps:
+      - run: |
+          echo "ran on $CLUSTER_NAME, runner $RUNNER_NAME" | tee -a "$GITHUB_STEP_SUMMARY"
+          sleep 180
