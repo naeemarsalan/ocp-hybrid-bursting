@@ -26,7 +26,10 @@ spec:
             {{- $ann := $as.metadata.annotations | default dict }}
             {{- $tpl := $as.spec.template }}
             {{- $target := index $ann "bursting.platform.io/target" | default $name }}
-            - complianceType: musthave
+            {{- /* mustonlyhave replaces the spec. musthave would merge its lists, so a
+                   changed source or annotation would be added next to the old one. */}}
+            - complianceType: mustonlyhave
+              metadataComplianceType: musthave
               objectDefinition:
                 apiVersion: argoproj.io/v1alpha1
                 kind: ApplicationSet

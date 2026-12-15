@@ -23,10 +23,11 @@ The third drill is the one to trust. It's the first with both the corrected quer
 
 Test 10, a second app, passed on 2026-12-15 with no platform change. It took 46 seconds from label to probe passed, ran 4 pods at 60 requests/s and went back to 0, while `burst-demo` stayed at zero throughout. All the load went to the primary in that run. Two tests from the plan are still to run: 2, the broken credential, and 8, stopping one cluster's metrics.
 
-The drills and the build found two bugs, both fixed:
+The drills and the build found three bugs, all fixed:
 
 - **Demand was counted twice.** In the first drill the burst copy ran 6 pods where 4 were needed. The primary has two Prometheus replicas, each remote-writing the same series, so its demand and capacity were both doubled. The query now collapses the replicas first, see [scaling-signal.md](scaling-signal.md#every-series-arrives-twice). The second and third drills both settled at an overflow of 40.4 and 4 pods.
 - **The probe stalled on step 7.** The script used a Python 3.7 feature and the image has 3.6. The sync stayed in progress and never completed, which is what should happen when a probe doesn't pass.
+- **Changes to a labelled app piled up.** The policy used `musthave`, which merges lists. Changing an annotation or the source of an app that already had the label added a second copy of it to the twin and left the old one in place. The policy now uses `mustonlyhave`, which replaces the spec. Changing `rps-per-pod` and turning the probe off both update the twin correctly.
 
 Bursting is still enabled for `burst-demo`, at zero pods on `asaran`.
 

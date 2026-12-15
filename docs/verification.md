@@ -10,6 +10,8 @@ It's optional. Nothing in the bursting path depends on it, and it's on by defaul
 oc -n openshift-gitops annotate applicationset app-x bursting.platform.io/probe=false
 ```
 
+If the probe had already run, its last finished Job stays behind. It does nothing, and you can delete it.
+
 To turn it off for every app, set `probe.enabled: false` in [charts/burst-kit/values.yaml](../charts/burst-kit/values.yaml) and take the `probe.enabled` line out of [the policy](../platform/hub/policy-burst-twin.yaml). Without the probe, check the wiring by hand with steps 3, 4 and 9 of [the deployment guide](deploy.md).
 
 ## When it runs
