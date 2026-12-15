@@ -1,0 +1,108 @@
+{{- define "burst-kit.probePod" -}}
+serviceAccountName: {{ .Values.target }}-burst-probe
+restartPolicy: Never
+containers:
+  - name: probe
+    image: {{ .Values.probe.image }}
+    command: ["python3", "/probe/probe.py"]
+    env:
+      - { name: HOME, value: /tmp }
+      - { name: PROM_URL, value: {{ .Values.prometheus.url | quote }} }
+      - { name: CLUSTER, value: {{ .Values.cluster | quote }} }
+      - { name: NAMESPACE, valueFrom: { fieldRef: { fieldPath: metadata.namespace } } }
+      - { name: SCALEDOBJECT, value: {{ .Values.target }}-burst }
+      - { name: ROUTE, value: {{ .Values.route | quote }} }
+      - { name: ROUTE_HOST, value: {{ .Values.host | quote }} }
+      - { name: MAX_STALENESS, value: {{ .Values.probe.maxStalenessSeconds | quote }} }
+      - { name: WAIT_SECONDS, value: {{ .Values.probe.waitSeconds | quote }} }
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+    volumeMounts:
+      - { name: probe, mountPath: /probe, readOnly: true }
+      {{- if .Values.prometheus.authSecret }}
+      - { name: auth, mountPath: /auth, readOnly: true }
+      {{- end }}
+volumes:
+  - name: probe
+    configMap: { name: {{ .Values.target }}-burst-probe }
+  {{- if .Values.prometheus.authSecret }}
+  - name: auth
+    secret: { secretName: {{ .Values.prometheus.authSecret }} }
+  {{- end }}
+{{- end -}}
+{{- if .Values.probe.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.target }}-burst-probe
+data:
+  # Rendered from the same template as the ScaledObject trigger.
+  query: {{ include "burst-kit.query" . | quote }}
+  demand: {{ include "burst-kit.demand" . | quote }}
+  probe.py: |
+{{ .Files.Get "files/probe.py" | indent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.target }}-burst-probe
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Values.target }}-burst-probe
+rules:
+  - apiGroups: [keda.sh]
+    resources: [scaledobjects]
+    verbs: [get]
+  - apiGroups: [route.openshift.io]
+    resources: [routes]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Values.target }}-burst-probe
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Values.target }}-burst-probe
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.target }}-burst-probe
+    namespace: {{ .Release.Namespace }}
+---
+# Runs after every sync. A failure fails the sync operation on the hub. It does
+# not change the Application's health, and it does not stop KEDA scaling.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.target }}-burst-probe
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+{{ include "burst-kit.probePod" . | indent 6 }}
+---
+# Keeps checking. Alert on the age of kube_cronjob_status_last_successful_time.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Values.target }}-burst-probe
+spec:
+  schedule: {{ .Values.probe.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+{{ include "burst-kit.probePod" . | indent 10 }}
+{{- end }}

@@ -1,0 +1,49 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Values.target }}-burst
+spec:
+  scaleTargetRef:
+    name: {{ .Values.target }}
+  minReplicaCount: 0
+  maxReplicaCount: {{ .Values.maxReplicas }}
+  pollingInterval: {{ .Values.pollingInterval }}
+  cooldownPeriod: {{ .Values.cooldownPeriod }}
+  fallback:
+    failureThreshold: 3
+    replicas: {{ .Values.fallbackReplicas }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+        scaleDown:
+          stabilizationWindowSeconds: 120
+          policies:
+            - { type: Percent, value: 50, periodSeconds: 60 }
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: {{ .Values.prometheus.url }}
+        query: {{ include "burst-kit.query" . | quote }}
+        threshold: {{ .Values.rpsPerPod | quote }}
+        activationThreshold: {{ .Values.activationThreshold | quote }}
+        {{- if .Values.prometheus.authSecret }}
+        authModes: bearer
+        {{- end }}
+      {{- if .Values.prometheus.authSecret }}
+      authenticationRef:
+        name: {{ .Values.target }}-burst
+      {{- end }}
+{{- if .Values.prometheus.authSecret }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Values.target }}-burst
+spec:
+  secretTargetRef:
+    - { parameter: bearerToken, name: {{ .Values.prometheus.authSecret }}, key: token }
+    - { parameter: ca, name: {{ .Values.prometheus.authSecret }}, key: ca.crt }
+{{- end }}

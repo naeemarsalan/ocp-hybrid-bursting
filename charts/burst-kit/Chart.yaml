@@ -1,0 +1,4 @@
+apiVersion: v2
+name: burst-kit
+description: Platform-owned burst wiring added next to an app on a burst cluster.
+version: 0.1.0

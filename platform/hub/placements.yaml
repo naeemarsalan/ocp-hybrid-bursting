@@ -1,0 +1,58 @@
+# Clusters stay in their existing ManagedClusterSets (already bound
+# to openshift-gitops). A dedicated "burst" set is the production shape.
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata: { name: burst-primary, namespace: openshift-gitops }
+spec:
+  # Without these, a cluster that briefly loses contact with the hub drops out
+  # of the decision and Argo CD deletes the app from it.
+  tolerations:
+    - { key: cluster.open-cluster-management.io/unreachable, operator: Exists }
+    - { key: cluster.open-cluster-management.io/unavailable, operator: Exists }
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchLabels: { bursting.platform.io/role: primary }
+---
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata: { name: burst-targets, namespace: openshift-gitops }
+spec:
+  # Without these, a cluster that briefly loses contact with the hub drops out
+  # of the decision and Argo CD deletes the app from it.
+  tolerations:
+    - { key: cluster.open-cluster-management.io/unreachable, operator: Exists }
+    - { key: cluster.open-cluster-management.io/unavailable, operator: Exists }
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchLabels: { bursting.platform.io/role: target }
+---
+# Every remote cluster with a bursting role is registered in Argo CD.
+# The hub itself is excluded: see in-cluster-primary.yaml.
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata: { name: burst-clusters, namespace: openshift-gitops }
+spec:
+  # Without these, a cluster that briefly loses contact with the hub drops out
+  # of the decision and Argo CD deletes the app from it.
+  tolerations:
+    - { key: cluster.open-cluster-management.io/unreachable, operator: Exists }
+    - { key: cluster.open-cluster-management.io/unavailable, operator: Exists }
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchExpressions:
+            - { key: bursting.platform.io/role, operator: Exists }
+            - { key: local-cluster, operator: DoesNotExist }
+---
+apiVersion: apps.open-cluster-management.io/v1beta1
+kind: GitOpsCluster
+metadata: { name: burst-gitops, namespace: openshift-gitops }
+spec:
+  argoServer: { cluster: local-cluster, argoNamespace: openshift-gitops }
+  placementRef:
+    apiVersion: cluster.open-cluster-management.io/v1beta1
+    kind: Placement
+    name: burst-clusters
+    namespace: openshift-gitops

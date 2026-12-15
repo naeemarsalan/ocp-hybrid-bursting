@@ -1,0 +1,18 @@
+# Only when the hub is also the primary site. Registering it in Argo CD
+# through its external API URL makes Argo CD build a second full cache of its
+# own cluster, which failed on this large cluster. This names the in-cluster
+# connection "local-cluster" so the Placement decision resolves to it instead.
+# In production the primary is a separate managed cluster and this file is
+# not needed.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: burst-primary-in-cluster
+  namespace: openshift-gitops
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+type: Opaque
+stringData:
+  name: local-cluster
+  server: https://kubernetes.default.svc
+  config: '{"tlsClientConfig":{"insecure":false}}'

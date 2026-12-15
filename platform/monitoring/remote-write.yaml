@@ -1,0 +1,13 @@
+# One way to feed the external Prometheus. Not part of the architecture, which
+# assumes the metrics are already there.
+# Merge under prometheusK8s in openshift-monitoring/cluster-monitoring-config
+# on every cluster with a bursting role. Set the cluster replacement to the
+# ACM ManagedCluster name.
+remoteWrite:
+  - url: http://172.16.2.252:9090/api/v1/write
+    writeRelabelConfigs:
+      - sourceLabels: [__name__]
+        regex: haproxy_backend_http_responses_total|kube_deployment_spec_replicas|kube_cronjob_status_last_successful_time
+        action: keep
+      - targetLabel: cluster
+        replacement: CLUSTER_NAME
