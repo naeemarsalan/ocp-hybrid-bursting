@@ -2,7 +2,7 @@
 
 The same label that bursts a web app can burst a pool of self-hosted GitHub Actions runners. The pool lives on the primary cluster. When more jobs are waiting than it can take, the extra ones run on the burst cluster, and that copy goes back to zero when the queue is empty.
 
-This page is the design. The manifests follow it.
+This page covers how it works, how to deploy it and what a burst looks like.
 
 ## What it looks like
 
@@ -115,7 +115,7 @@ What to set, and what happens if you don't.
 |---|---|---|
 | Credential limited to the repo, with Administration read/write and Actions read | Required | KEDA reads the queue and the init container registers runners |
 | `maxReplicaCount` = primary + burst | Required | See [the sum](#the-sum) |
-| Private repo, or no workflows from forks | Required | A pull request from a stranger would run their code on your cluster |
+| Private repo, or approval for every outside contributor's workflow | Required | Otherwise a pull request from a fork can run its code on your cluster |
 | `rollout.strategy: gradual` | Important | By default a change to the ScaledJob deletes the jobs it already started |
 | CPU and memory requests on the runner | Important | Builds are heavy, and the burst cluster has to have room or add a node |
 | `activeDeadlineSeconds`, above your longest job | Important | Clears a runner that never gets a job |
@@ -125,15 +125,57 @@ What to set, and what happens if you don't.
 
 The API limit is worth a quick sum. Each poll costs two calls plus one per active workflow run. With 10 runs and two clusters asking every 30 seconds, that's about 2,900 an hour, and a personal token gets 5,000.
 
+## Deploying it
+
+This assumes the hub, the Placements and the cluster labels from [the deployment guide](deploy.md) are in place. Prometheus and the GSLB aren't needed for runners.
+
+1. **Install KEDA on both clusters.** The primary runs a ScaledJob too. Apply `platform/burst-cluster/keda.yaml`, wait for the operator, then apply `kedacontroller.yaml`.
+2. **Create the credential on both clusters, before the pool.** If KEDA starts without it, it waits longer and longer between retries, so the pool can stay down for minutes after you fix it. If that happens, delete the ScaledJob and Argo CD recreates it.
+
+   ```bash
+   oc create namespace runner-pool
+   oc -n runner-pool create secret generic github-runner --from-file=token=<file>
+   ```
+
+3. **Apply the policy and the pool**, with your own repo and owner in the ApplicationSet:
+
+   ```bash
+   oc apply -f platform/hub/policy-burst-twin.yaml
+   oc apply -f apps/runner-pool-appset.yaml
+   ```
+
+4. **Turn bursting on:**
+
+   ```bash
+   oc -n openshift-gitops label applicationset runner-pool bursting.platform.io/enabled=true
+   ```
+
+5. **Check it.** Both `runner-pool` Applications should be Healthy. Degraded means KEDA can't use the credential.
+
 ## Checking it works
 
-A smoke workflow starts one job more than the primary can take, and each job prints the cluster it ran on. The jobs run for a few minutes, so a primary runner can't finish early and pick up the extra one. If one of them says the burst cluster, then the label, the policy, the credential, KEDA and the image all work.
+`.github/workflows/runner-smoke.yaml` starts one job more than the primary can take, and each job prints the cluster it ran on. The jobs run for three minutes, so a primary runner can't finish early and pick up the extra one. If one of them says the burst cluster, then the label, the policy, the credential, KEDA and the image all work.
 
-The drill after that starts 20 jobs on an idle pool and records when the first burst runner starts, how many run on each side, how long the jobs wait, and when both sides are back to zero.
+`runner-drill.yaml` does the same with 20 jobs. Both start when their file changes on the branch, and `gh run rerun <run id>` runs them again.
+
+## What a burst looks like
+
+Both runs used a primary pool of 4, a burst maximum of 10 and three-minute jobs, with the image already on the nodes.
+
+| | Smoke, 5 jobs | Drill, 20 jobs |
+|---|---|---|
+| Most at once on the primary | 4 | 4 |
+| Most at once on the burst cluster | 1 | 10 |
+| Queued to running, first jobs | 19 to 20 s | 28 to 35 s |
+| Total on primary / burst | 4 / 1 | 8 / 12 |
+| Whole run | 3 min 28 s | 7 min 6 s |
+| Failed jobs | 0 | 0 |
+
+In the drill, 14 jobs started straight away and 6 waited for a free slot. When the first 14 finished, KEDA started 4 runners on the primary and only 2 on the burst cluster, so the overflow shrank with the queue. Both sides were at zero within seconds of the last job, with no spare runners left behind.
 
 ## What will catch you out
 
-These come from how GitHub and KEDA work, and the drill should measure them.
+These come from how GitHub and KEDA work.
 
 | Thing | What happens | What to do |
 |---|---|---|
@@ -141,21 +183,18 @@ These come from how GitHub and KEDA work, and the drill should measure them.
 | Spare runners | GitHub gives a job to any free runner, so a burst runner can take one the primary had room for, or wait with nothing to do | `activeDeadlineSeconds` clears them |
 | Label removed mid-burst | Argo CD prunes the ScaledJob and the builds running under it | Take the label off when the queue is empty |
 | GitHub API unreachable | No new runners on either side. Jobs already running depend on GitHub too | Jobs stay queued until it's back |
-| Image size | It's about 1.3 GB, so the first pull on a node is slow | Pre-pull it on the burst cluster |
+| Image size | It's about 1.3 GB, so the first pull on a node takes 20 to 40 seconds | Pre-pull it on the burst cluster |
 
 ## Where ARC fits
 
 GitHub's [Actions Runner Controller](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller) installs from upstream Helm charts and handles registration for you. Two clusters can serve the same pool name from different runner groups, but GitHub decides which one gets each job and you can't set an order. That suits two clusters that are both always on. For primary first and burst after, use the KEDA design above.
 
-## What gets built
-
-Four pieces, all in this repo:
+## What's in the repo
 
 ```
 charts/runner-pool                      ScaledJob, TriggerAuthentication, service account, SCC binding
 apps/runner-pool-appset.yaml            the labelled ApplicationSet
-platform/hub/policy-burst-twin.yaml     a branch for type=runner
-examples/runner-smoke.yaml              the smoke workflow
+platform/hub/policy-burst-twin.yaml     writes the twin, for web apps and runners
+.github/workflows/runner-smoke.yaml     one job more than the primary can take
+.github/workflows/runner-drill.yaml     20 jobs at once
 ```
-
-The primary needs the Custom Metrics Autoscaler too, since KEDA runs on both sides here.
