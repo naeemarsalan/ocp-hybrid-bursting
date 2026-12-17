@@ -50,6 +50,8 @@ Two things follow from deciding this way, and you should know both before you si
 
 **Some burst runners get no job.** If 2 jobs are waiting and `burst-runners` is 10, 8 runners find nothing to do. Each one stops after `idleTimeoutSeconds`, 10 minutes by default. Until then it will take the next job that's queued, even if the primary has room by then.
 
+A runner that stops this way stays listed under Settings, Actions, Runners as offline. GitHub [removes it](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/remove-runners) after a day, and nothing is sent to it meanwhile.
+
 ## Sizing
 
 **`maxRunners`** is what the primary's fixed compute can run all day. Multiply it by the runner's CPU and memory requests and make sure that much is free. If it isn't, runner pods sit in Pending, the primary never reports itself full, and nothing bursts.

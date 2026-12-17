@@ -38,7 +38,18 @@ The burst runners aren't part of ARC. They're plain runners that register with t
 
 ## What a burst looks like
 
-@@NUMBERS@@
+These are measured runs with five-minute jobs, a primary maximum of 4, 10 burst runners, a two-minute window and the image already on the nodes.
+
+| | 6 jobs | 20 jobs |
+|---|---|---|
+| Most at once, primary / burst | 4 / 2 | 4 / 10 |
+| Jobs run, primary / burst | 4 / 2 | 8 / 12 |
+| Queued to running, on the primary | 10 s | 11 s |
+| Queued to running, first burst jobs | 3 min 26 s | 3 min 13 s |
+| Whole run | 8 min 33 s | 14 min 18 s |
+| Failed jobs | 0 | 0 |
+
+With 20 jobs, 4 started on the primary straight away and 10 on the burst cluster three minutes later. When the primary's first 4 finished it took 4 more by itself. The last 2 waited for a second burst, which started 10 runners for 2 jobs. The 8 with nothing to do stopped 10 minutes later, and so did the 8 spare ones in the 6-job run.
 
 ## What you give up for not asking GitHub
 
@@ -68,6 +79,7 @@ platform/arc                              controller values, the SCC binding and
 platform/hub                              Placements, settings and the policy that writes the twin
 platform/keda                             KEDA, for the burst cluster
 .github/workflows/arc-smoke.yaml          two jobs more than the primary can take
+.github/workflows/arc-drill.yaml          20 jobs at once
 docs/                                     deploy, developers, operations
 ```
 
