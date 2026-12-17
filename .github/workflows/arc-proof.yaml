@@ -1,0 +1,20 @@
+# 5 jobs at once aimed at the ARC scale set. Each prints the cluster it ran on.
+# Runs when this file changes. To run it again: gh run rerun <run id>
+name: arc-proof
+on:
+  push:
+    branches: [arc-burst]
+    paths: [.github/workflows/arc-proof.yaml]
+permissions: {}
+jobs:
+  where:
+    runs-on: arc-burst
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5]
+    steps:
+      - run: |
+          echo "ran on $CLUSTER_NAME, runner $RUNNER_NAME" | tee -a "$GITHUB_STEP_SUMMARY"
+          sleep 240
