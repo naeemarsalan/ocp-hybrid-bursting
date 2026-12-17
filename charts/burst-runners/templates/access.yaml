@@ -14,6 +14,7 @@ roleRef:
   name: system:openshift:scc:nonroot-v2
 subjects:
   - { kind: ServiceAccount, name: {{ .Release.Name }}, namespace: {{ .Release.Namespace }} }
+{{- if .Values.prometheus.authSecret }}
 ---
 apiVersion: keda.sh/v1alpha1
 kind: TriggerAuthentication
@@ -21,4 +22,6 @@ metadata:
   name: {{ .Release.Name }}
 spec:
   secretTargetRef:
-    - { parameter: personalAccessToken, name: {{ .Values.credentialSecret }}, key: token }
+    - { parameter: bearerToken, name: {{ .Values.prometheus.authSecret }}, key: token }
+    - { parameter: ca, name: {{ .Values.prometheus.authSecret }}, key: ca.crt }
+{{- end }}

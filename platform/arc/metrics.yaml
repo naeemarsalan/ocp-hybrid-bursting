@@ -1,0 +1,15 @@
+# Scrapes every ARC listener in arc-systems. The listener is where the
+# "primary is full" signal comes from: gha_busy_runners and gha_max_runners.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: arc-listeners
+  namespace: arc-systems
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: runner-scale-set-listener
+  podMetricsEndpoints:
+    - targetPort: 8080
+      path: /metrics
+      interval: 15s

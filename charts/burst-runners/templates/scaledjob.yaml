@@ -2,37 +2,25 @@ apiVersion: keda.sh/v1alpha1
 kind: ScaledJob
 metadata:
   name: {{ .Release.Name }}
-  {{- if and (not .Values.burst.enabled) (eq (int .Values.primaryRunners) 0) }}
-  annotations:
-    autoscaling.keda.sh/paused: "true"
-  {{- end }}
 spec:
   pollingInterval: {{ .Values.pollingInterval }}
   successfulJobsHistoryLimit: 20
   failedJobsHistoryLimit: 20
   rollout: { strategy: gradual }
-  {{- if .Values.burst.enabled }}
-  # KEDA caps the job count at maxReplicaCount before it takes the deduction
-  # off, so this has to be both pools added together.
-  maxReplicaCount: {{ add (int .Values.primaryRunners) (int .Values.burstRunners) }}
-  scalingStrategy:
-    strategy: custom
-    customScalingQueueLengthDeduction: {{ int .Values.primaryRunners }}
-    customScalingRunningJobPercentage: "1.0"
-  {{- else }}
-  # KEDA won't accept 0, so a primary pool of 0 is paused instead.
-  maxReplicaCount: {{ max 1 (int .Values.primaryRunners) }}
-  {{- end }}
+  maxReplicaCount: {{ int .Values.burstRunners }}
   triggers:
-    - type: github-runner
+    # The only signal is the primary's own ARC metrics. KEDA never asks GitHub.
+    - type: prometheus
       metadata:
-        githubApiURL: {{ .Values.github.apiUrl }}
-        owner: {{ required "github.owner is required" .Values.github.owner }}
-        runnerScope: repo
-        repos: {{ required "github.repo is required" .Values.github.repo }}
-        labels: {{ .Values.runnerLabel }}
-        enableEtags: "true"
+        serverAddress: {{ required "prometheus.url is required" .Values.prometheus.url }}
+        query: {{ include "burst-runners.query" . | quote }}
+        threshold: "1"
+        {{- if .Values.prometheus.authSecret }}
+        authModes: bearer
+        {{- end }}
+      {{- if .Values.prometheus.authSecret }}
       authenticationRef: { name: {{ .Release.Name }} }
+      {{- end }}
   jobTargetRef:
     backoffLimit: 0
     activeDeadlineSeconds: {{ int .Values.activeDeadlineSeconds }}
@@ -56,21 +44,22 @@ spec:
             command: [bash, -euo, pipefail, -c]
             args:
               - |
+                repo=${CONFIG_URL#https://*/}
                 jq -n --arg name "$RUNNER" --arg label "$LABEL" \
                   '{name: $name, runner_group_id: 1, labels: [$label]}' |
                 curl -sS --fail-with-body --retry 3 --max-time 30 -X POST \
-                  -H @<(echo "Authorization: Bearer $(cat /credential/token)") \
+                  -H @<(echo "Authorization: Bearer $(cat /credential/github_token)") \
                   -H "Accept: application/vnd.github+json" \
-                  -d @- -o /tmp/answer "$API/repos/$REPO/actions/runners/generate-jitconfig" ||
+                  -d @- -o /tmp/answer "$API/repos/$repo/actions/runners/generate-jitconfig" ||
                   { jq -r '.message // .' /tmp/answer; exit 1; }
                 jq -er .encoded_jit_config /tmp/answer > /jit/config
                 echo "registered $RUNNER"
             env:
               - name: RUNNER
                 valueFrom: { fieldRef: { fieldPath: metadata.name } }
-              - { name: LABEL, value: {{ .Values.runnerLabel | quote }} }
+              - { name: LABEL, value: {{ required "scaleSetName is required" .Values.scaleSetName | quote }} }
               - { name: API, value: {{ .Values.github.apiUrl | quote }} }
-              - { name: REPO, value: "{{ .Values.github.owner }}/{{ .Values.github.repo }}" }
+              - { name: CONFIG_URL, value: {{ required "github.configUrl is required" .Values.github.configUrl | quote }} }
             securityContext: &restricted
               allowPrivilegeEscalation: false
               capabilities: { drop: [ALL] }
@@ -83,9 +72,21 @@ spec:
           - name: runner
             image: {{ .Values.image }}
             command: [bash, -c]
-            args: ['exec ./run.sh --jitconfig "$(cat /jit/config)"']
+            args:
+              - |
+                # The primary can be full with nothing waiting, so a runner
+                # that is handed no job stops instead of waiting for ever.
+                trap 'exit 0' TERM
+                ./run.sh --jitconfig "$(cat /jit/config)" & runner=$!
+                if [ "$IDLE" -gt 0 ]; then
+                  ( sleep "$IDLE"
+                    ls _diag/Worker_* >/dev/null 2>&1 ||
+                      { echo "no job in ${IDLE}s, stopping"; kill -TERM 1; } ) &
+                fi
+                wait $runner
             env:
               - { name: CLUSTER_NAME, value: {{ .Values.clusterName | quote }} }
+              - { name: IDLE, value: {{ int .Values.idleTimeoutSeconds | quote }} }
             securityContext: *restricted
             resources: {{- toYaml .Values.resources | nindent 14 }}
             volumeMounts:

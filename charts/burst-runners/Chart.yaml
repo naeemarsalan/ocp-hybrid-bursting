@@ -1,0 +1,4 @@
+apiVersion: v2
+name: burst-runners
+description: Extra GitHub Actions runners that start when the ARC scale set on the primary cluster is full
+version: 0.1.0

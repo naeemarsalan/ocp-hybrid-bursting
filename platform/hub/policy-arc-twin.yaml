@@ -1,10 +1,12 @@
-# For every ApplicationSet labelled bursting.platform.io/runners=true, create
-# <name>-burst: the same chart with burst.enabled=true, placed on the clusters
-# selected by Placement burst-targets.
+# For every ApplicationSet labelled bursting.platform.io/arc=true that
+# installs an ARC runner scale set, create <name>-burst: the burst-runners chart
+# for the same scale set, placed on the clusters selected by Placement
+# burst-targets. Settings come from ConfigMap burst-settings and from two
+# optional annotations on the ApplicationSet.
 apiVersion: policy.open-cluster-management.io/v1
 kind: Policy
 metadata:
-  name: burst-runner-twin
+  name: burst-arc-twin
   namespace: openshift-gitops
 spec:
   disabled: false
@@ -14,16 +16,19 @@ spec:
         apiVersion: policy.open-cluster-management.io/v1
         kind: ConfigurationPolicy
         metadata:
-          name: burst-runner-twin
+          name: burst-arc-twin
         spec:
           remediationAction: enforce
           severity: medium
           pruneObjectBehavior: DeleteIfCreated
           evaluationInterval: { compliant: 15s, noncompliant: 15s }
           object-templates-raw: |
-            {{- range $as := (lookup "argoproj.io/v1alpha1" "ApplicationSet" "openshift-gitops" "" "bursting.platform.io/runners=true").items }}
+            {{- $cfg := (lookup "v1" "ConfigMap" "openshift-gitops" "burst-settings").data }}
+            {{- range $as := (lookup "argoproj.io/v1alpha1" "ApplicationSet" "openshift-gitops" "" "bursting.platform.io/arc=true").items }}
             {{- $name := $as.metadata.name }}
             {{- $spec := $as.spec.template.spec }}
+            {{- $arc := $spec.source.helm.valuesObject }}
+            {{- $ann := $as.metadata.annotations }}
             {{- /* mustonlyhave replaces the spec. musthave would merge its lists, so a
                    changed parameter would be added next to the old one. */}}
             - complianceType: mustonlyhave
@@ -53,16 +58,20 @@ spec:
                         server: '{{ "{{server}}" }}'
                         namespace: {{ $spec.destination.namespace }}
                       source:
-                        repoURL: {{ $spec.source.repoURL }}
-                        targetRevision: {{ $spec.source.targetRevision }}
-                        path: {{ $spec.source.path }}
+                        repoURL: {{ $cfg.chartRepo }}
+                        targetRevision: {{ $cfg.chartRevision }}
+                        path: {{ $cfg.chartPath }}
                         helm:
-                          releaseName: {{ $spec.source.helm.releaseName }}
+                          releaseName: burst-runners
                           parameters:
-                            {{- range $p := $spec.source.helm.parameters }}
-                            - {{ $p | toRawJson | toLiteral }}
-                            {{- end }}
-                            - { name: burst.enabled, value: 'true' }
+                            - { name: clusterName, value: '{{ "{{name}}" }}' }
+                            - { name: scaleSetName, value: {{ $arc.runnerScaleSetName }} }
+                            - { name: github.configUrl, value: {{ $arc.githubConfigUrl }} }
+                            - { name: credentialSecret, value: {{ $arc.githubConfigSecret }} }
+                            - { name: prometheus.url, value: {{ $cfg.prometheusUrl }} }
+                            - { name: prometheus.authSecret, value: '{{ $cfg.prometheusAuthSecret }}' }
+                            - { name: burstRunners, value: '{{ index $ann "bursting.platform.io/burst-runners" | default "10" }}' }
+                            - { name: fullFor, value: '{{ index $ann "bursting.platform.io/full-for" | default "2m" }}' }
                       syncPolicy:
                         automated: { prune: true, selfHeal: true }
                         syncOptions: [CreateNamespace=true]
@@ -84,10 +93,10 @@ spec:
 ---
 apiVersion: policy.open-cluster-management.io/v1
 kind: PlacementBinding
-metadata: { name: burst-runner-twin, namespace: openshift-gitops }
+metadata: { name: burst-arc-twin, namespace: openshift-gitops }
 placementRef:
   apiGroup: cluster.open-cluster-management.io
   kind: Placement
   name: burst-hub
 subjects:
-  - { apiGroup: policy.open-cluster-management.io, kind: Policy, name: burst-runner-twin }
+  - { apiGroup: policy.open-cluster-management.io, kind: Policy, name: burst-arc-twin }
