@@ -1,16 +1,18 @@
 # Deploying it, step by step
 
-This takes you from two OpenShift clusters and a hub to jobs bursting between them. Each step ends with a check. Don't move on until it passes.
+This takes you from an ARC runner scale set on one OpenShift cluster to jobs bursting onto a second one. Each step ends with a check. Don't move on until it passes.
 
 | Step | Where | How often |
 |---|---|---|
 | [1. Prepare the repo](#1-prepare-the-repo) | Git | Once |
 | [2. Set up the hub](#2-set-up-the-hub) | Hub | Once |
-| [3. Install KEDA](#3-install-keda-on-both-clusters) | Both clusters | Once |
-| [4. Create the GitHub credential](#4-create-the-github-credential) | GitHub, both clusters | Per pool |
-| [5. Deploy the pool](#5-deploy-the-pool) | Hub | Per pool |
-| [6. Turn bursting on](#6-turn-bursting-on) | Hub | Per pool |
-| [7. Prove it](#7-prove-it) | GitHub | Per pool |
+| [3. Install ARC on the primary](#3-install-arc-on-the-primary) | Primary | Once |
+| [4. Get the ARC metrics into Prometheus](#4-get-the-arc-metrics-into-prometheus) | Primary, Prometheus | Once |
+| [5. Install KEDA on the burst cluster](#5-install-keda-on-the-burst-cluster) | Burst cluster | Once |
+| [6. Create the GitHub credential](#6-create-the-github-credential) | GitHub, both clusters | Per scale set |
+| [7. Deploy the scale set](#7-deploy-the-scale-set) | Hub | Per scale set |
+| [8. Turn bursting on](#8-turn-bursting-on) | Hub | Per scale set |
+| [9. Prove it](#9-prove-it) | GitHub | Per scale set |
 
 ## Before you start
 
@@ -22,8 +24,10 @@ Most failed installs come from something missing here.
 | A primary and a burst cluster, both imported into ACM | `oc get managedclusters` shows both Available |
 | The `application-manager` add-on on both | `oc get managedclusteraddon -n <cluster>` |
 | The hub managing itself as `local-cluster`, with the `config-policy-controller` and `governance-policy-framework` add-ons | `oc get managedclusteraddon -n local-cluster` |
-| Both clusters able to reach GitHub over HTTPS | [The hosts a runner needs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#accessible-domains-by-function), plus `ghcr.io` for the image |
+| A Prometheus the burst cluster can query, that can receive metrics from the primary | `curl <url>/api/v1/query?query=up` from the burst cluster |
+| Both clusters able to reach GitHub over HTTPS | [The hosts a runner needs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#accessible-domains-by-function), plus `ghcr.io` for the images and charts |
 | Admin on the GitHub repo whose jobs will run here | The repo has a Settings tab |
+| `helm` on your machine | `helm version` |
 
 The hub can be its own cluster or double as the primary. Its own cluster is better for production, because losing the primary doesn't take the hub with it. The steps say where it matters.
 
@@ -35,36 +39,47 @@ PRIMARY=<primary context>      # same as HUB if the hub is the primary
 BURST=<burst cluster context>
 PRIMARY_NAME=<primary>         # ManagedCluster names, local-cluster if it's the hub
 BURST_NAME=<burst>
-POOL=runner-pool               # ApplicationSet, release and namespace name
+NS=arc-runners                 # namespace of the scale set, the same on both clusters
 ```
 
 ## 1. Prepare the repo
 
-Argo CD deploys from Git, so your settings have to be in a repo it can read. Copy this branch to your own Git server, then edit [apps/runner-pool-appset.yaml](../apps/runner-pool-appset.yaml):
+Argo CD deploys from Git, so your settings have to be in a repo it can read. Copy this branch to your own Git server, then edit two files.
+
+[apps/arc-runners-appset.yaml](../apps/arc-runners-appset.yaml) is the scale set. Its values are the ones GitHub's chart takes:
 
 | Field | Set it to |
 |---|---|
-| `repoURL`, `targetRevision` | Your copy and its branch |
-| `github.owner`, `github.repo` | The repo whose jobs will run here. It can be a different one |
-| `runnerLabel` | What developers put in `runs-on` |
-| `primaryRunners` | The most jobs the primary runs at once |
-| `burstRunners` | The most jobs the burst cluster runs at once |
+| `githubConfigUrl` | The repo whose jobs will run here |
+| `runnerScaleSetName` | What developers put in `runs-on` |
+| `maxRunners` | The most jobs the primary runs at once |
+| `bursting.platform.io/burst-runners` | The most runners on the burst cluster |
+| `bursting.platform.io/full-for` | How long the primary must stay full before the burst starts |
+
+[platform/hub/burst-settings.yaml](../platform/hub/burst-settings.yaml) is shared by every scale set:
+
+| Field | Set it to |
+|---|---|
+| `chartRepo`, `chartRevision` | Your copy and its branch |
+| `prometheusUrl` | The Prometheus from the table above |
+| `prometheusAuthSecret` | Empty, or the name of a Secret if Prometheus needs a token |
 
 Commit and push. If your copy is private, Argo CD needs a [repository secret](https://argo-cd.readthedocs.io/en/stable/operator-manual/declarative-setup/#repositories) in `openshift-gitops`. An SSH URL always needs one, even for a public repo.
 
-The three workflows in `.github/workflows` belong in the repo whose jobs run here. They start on pushes to `github-runners`, so change the branch name if yours is different, and `runs-on` if you changed the label. Don't push them until step 7.
+The workflow in `.github/workflows` belongs in the repo whose jobs run here. It starts on pushes to `arc-burst`, so change the branch name if yours is different, and `runs-on` if you changed the name. Don't push it until step 9.
 
-**Check:** the file shows your values.
+**Check:** the files show your values.
 
 ```bash
-grep -nE 'repoURL|targetRevision|github\.|runnerLabel|Runners' apps/runner-pool-appset.yaml
+grep -nE 'githubConfigUrl|runnerScaleSetName|maxRunners|bursting.platform.io' apps/arc-runners-appset.yaml
+grep -nE 'chart|prometheus' platform/hub/burst-settings.yaml
 ```
 
 ## 2. Set up the hub
 
 The hub decides which cluster is home and which one takes the overflow. You tell it with one label per cluster.
 
-Placements only see clusters in a ManagedClusterSet that's bound to `openshift-gitops`. Bind the sets your clusters are in, the hub's own included, or the policy in step 6 never runs:
+Placements only see clusters in a ManagedClusterSet that's bound to `openshift-gitops`. Bind the sets your clusters are in, the hub's own included, or the policy in step 8 never runs:
 
 ```bash
 oc --context $HUB get managedclusters -L cluster.open-cluster-management.io/clusterset
@@ -87,16 +102,13 @@ oc --context $HUB label managedcluster $BURST_NAME   bursting.platform.io/role=t
 oc --context $HUB apply -f platform/hub/placements.yaml
 ```
 
-**Only if the hub is also the primary**, register it in Argo CD and let Argo CD write to the pool's namespace. Its default role can't. It needs the second binding because the chart grants that same SCC to the runners:
+**Only if the hub is also the primary**, register it in Argo CD:
 
 ```bash
 oc --context $HUB apply -f platform/hub/in-cluster-primary.yaml
-oc --context $HUB create namespace $POOL
-SA=openshift-gitops:openshift-gitops-argocd-application-controller
-oc --context $HUB -n $POOL create rolebinding argocd-admin --clusterrole=admin --serviceaccount=$SA
-oc --context $HUB -n $POOL create rolebinding argocd-nonroot \
-  --clusterrole=system:openshift:scc:nonroot-v2 --serviceaccount=$SA
 ```
+
+Argo CD on the primary also has to be allowed to create what GitHub's chart contains, which includes a Role for the ARC controller. Argo CD's default rights on its own cluster don't cover that. This was tested with an Argo CD that has cluster-admin there.
 
 **Check:** `burst-primary` lists the primary, `burst-targets` lists the burst cluster, and the GitOpsCluster says `successful`.
 
@@ -108,45 +120,91 @@ oc --context $HUB -n openshift-gitops get gitopscluster burst-gitops -o jsonpath
 
 An empty list nearly always means a missing binding or a label on the wrong cluster.
 
-## 3. Install KEDA on both clusters
+## 3. Install ARC on the primary
 
-KEDA watches the GitHub queue and starts the runners. The primary's pool scales the same way, so it needs KEDA too.
+ARC is GitHub's controller. It's a platform component like KEDA, so it's installed once and every scale set uses it. Skip the install if you already run it, but check its metrics are on.
+
+```bash
+helm --kube-context $PRIMARY install arc \
+  oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller \
+  --version 0.15.1 -n arc-systems --create-namespace -f platform/arc/controller-values.yaml
+```
+
+[The values file](../platform/arc/controller-values.yaml) turns the metrics on. They're off by default and the burst depends on them.
+
+GitHub's runner image runs as user 1001, which OpenShift's default SCC doesn't allow. [This binding](../platform/arc/access.yaml) lets the runner pods use the built-in `nonroot-v2` SCC:
+
+```bash
+oc --context $PRIMARY create namespace $NS
+oc --context $PRIMARY apply -f platform/arc/access.yaml
+```
+
+**Check:** the controller is Running.
+
+```bash
+oc --context $PRIMARY -n arc-systems get pods
+```
+
+## 4. Get the ARC metrics into Prometheus
+
+The burst cluster decides from two numbers the primary's ARC listener reports: how many runners are busy and how many it may have. They have to be in a Prometheus the burst cluster can query.
+
+Scrape the listeners. [This PodMonitor](../platform/arc/metrics.yaml) needs [monitoring for user-defined projects](https://docs.redhat.com/en/documentation/openshift_container_platform/4.19/html/monitoring/configuring-user-workload-monitoring) turned on:
+
+```bash
+oc --context $PRIMARY apply -f platform/arc/metrics.yaml
+```
+
+Then send them on. How depends on what you run:
+
+| You have | Do this |
+|---|---|
+| A Prometheus or Thanos outside the clusters | Add a `remoteWrite` to the user workload monitoring config, keeping only `gha_.*` |
+| ACM Observability | Add `gha_busy_runners` and `gha_max_runners` to its custom metrics allowlist |
+| Neither | Expose the primary's Thanos Querier to the burst cluster and use it as `prometheusUrl`, with a token in `prometheusAuthSecret` |
+
+**Check:** you can only finish this one after step 7, because the listener starts with the scale set. Come back then, and this should return the scale set's `maxRunners`:
+
+```bash
+curl -s "<prometheusUrl>/api/v1/query" --data-urlencode 'query=max(gha_max_runners{name="arc-burst"})'
+```
+
+## 5. Install KEDA on the burst cluster
+
+KEDA reads Prometheus and starts the burst runners. Only the burst cluster needs it, because ARC does the scaling on the primary.
 
 This is the Custom Metrics Autoscaler, Red Hat's build of KEDA. Remove the community operator first if it's there.
 
 ```bash
-for c in $PRIMARY $BURST; do
-  oc --context $c apply -f platform/keda/keda.yaml
-  until oc --context $c get crd kedacontrollers.keda.sh >/dev/null 2>&1; do sleep 5; done
-  oc --context $c apply -f platform/keda/kedacontroller.yaml
-done
+oc --context $BURST apply -f platform/keda/keda.yaml
+until oc --context $BURST get crd kedacontrollers.keda.sh >/dev/null 2>&1; do sleep 5; done
+oc --context $BURST apply -f platform/keda/kedacontroller.yaml
 ```
 
-**Check:** `keda-operator` is Running on both.
+**Check:** `keda-operator` is Running.
 
 ```bash
-for c in $PRIMARY $BURST; do oc --context $c -n openshift-keda get pods; done
+oc --context $BURST -n openshift-keda get pods
 ```
 
-## 4. Create the GitHub credential
+## 6. Create the GitHub credential
 
-KEDA uses it to read the queue, and each runner pod uses it once to register. Create it before the pool. If KEDA starts without it, it waits longer and longer between retries, so the pool can stay down for minutes after you fix it.
+ARC uses it to register the scale set and its runners. Each burst runner uses it once, to register itself. KEDA doesn't use it at all.
 
 Make a [fine-grained token](https://github.com/settings/personal-access-tokens/new):
 
 | Field | Value |
 |---|---|
 | Repository access | Only the repo from step 1 |
-| Actions | Read-only |
 | Administration | Read and write |
 
-Save it to a file without it landing in your shell history, then create the Secret on both clusters:
+Save it to a file without it landing in your shell history, then create the same Secret on both clusters:
 
 ```bash
 (umask 077; read -rsp 'token: ' t; printf %s "$t" > ./token)
 for c in $PRIMARY $BURST; do
-  oc --context $c get namespace $POOL >/dev/null 2>&1 || oc --context $c create namespace $POOL
-  oc --context $c -n $POOL create secret generic github-runner --from-file=token=./token
+  oc --context $c get namespace $NS >/dev/null 2>&1 || oc --context $c create namespace $NS
+  oc --context $c -n $NS create secret generic github-runner --from-file=github_token=./token
 done
 ```
 
@@ -161,61 +219,63 @@ Then delete the file. Don't commit it.
 
 If the repo is public, [change its approval setting](operations.md#public-repos) before you go on.
 
-## 5. Deploy the pool
+## 7. Deploy the scale set
 
-This gives you a working pool on the primary, with no bursting yet.
-
-```bash
-oc --context $HUB apply -f apps/runner-pool-appset.yaml
-```
-
-**Check:** the Application is Synced and Healthy, and the ScaledJob is Ready. There are no pods until there's a job.
+This gives you a working ARC scale set on the primary, with no bursting yet.
 
 ```bash
-oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep $POOL
-oc --context $PRIMARY -n $POOL get scaledjob
+oc --context $HUB apply -f apps/arc-runners-appset.yaml
 ```
 
-Degraded means KEDA can't use the credential. See [troubleshooting](operations.md#when-something-is-wrong).
-
-## 6. Turn bursting on
-
-The policy is the automation behind the label. Apply it once, then label each pool that may burst.
+**Check:** the Application is Synced and Healthy, the scale set shows your maximum, and a listener pod is Running next to the controller. There are no runner pods until there's a job.
 
 ```bash
-oc --context $HUB apply -f platform/hub/policy-runner-twin.yaml
-oc --context $HUB -n openshift-gitops label applicationset $POOL bursting.platform.io/runners=true
+oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep arc-runners
+oc --context $PRIMARY -n $NS get autoscalingrunnerset
+oc --context $PRIMARY -n arc-systems get pods
 ```
 
-**Check:** within a minute there's a second Application, `<pool>-burst-<cluster>`, Synced and Healthy. The ScaledJob on the burst cluster is Ready.
+Now go back and finish [the check in step 4](#4-get-the-arc-metrics-into-prometheus).
+
+## 8. Turn bursting on
+
+The policy is the automation behind the label. Apply it and its settings once, then label each scale set that may burst.
 
 ```bash
-oc --context $HUB -n openshift-gitops get policy burst-runner-twin      # Compliant
-oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep $POOL
-oc --context $BURST -n $POOL get scaledjob
+oc --context $HUB apply -f platform/hub/burst-settings.yaml
+oc --context $HUB apply -f platform/hub/policy-arc-twin.yaml
+oc --context $HUB -n openshift-gitops label applicationset arc-runners bursting.platform.io/arc=true
 ```
 
-## 7. Prove it
+**Check:** within a minute there's a second Application, `arc-runners-burst-<cluster>`, Synced and Healthy. The ScaledJob on the burst cluster is Ready and has no pods.
 
-The only real proof is a job that ran on the burst cluster. [The smoke workflow](../.github/workflows/runner-smoke.yaml) starts 5 jobs, one more than a primary pool of 4 can take. If you changed `primaryRunners`, change its list of jobs to match.
+```bash
+oc --context $HUB -n openshift-gitops get policy burst-arc-twin      # Compliant
+oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep arc-runners
+oc --context $BURST -n $NS get scaledjob
+```
+
+## 9. Prove it
+
+The only real proof is a job that ran on the burst cluster. [The smoke workflow](../.github/workflows/arc-smoke.yaml) starts 6 jobs, two more than a primary with `maxRunners: 4` can take. If you changed `maxRunners`, change its list of jobs to match.
 
 Push it to the repo from step 1. It runs when the file changes, and `gh run rerun <run id>` runs it again. Watch from two terminals:
 
 ```bash
-watch "oc --context $PRIMARY -n $POOL get pods"
-watch "oc --context $BURST -n $POOL get pods"
+watch "oc --context $PRIMARY -n $NS get pods"
+watch "oc --context $BURST -n $NS get pods"
 ```
 
-**Check:** 4 pods on the primary, 1 on the burst cluster, and one job's summary names the burst cluster. All the pods are Completed a few seconds after the last job.
+**Check:** 4 pods on the primary straight away. About three minutes later, pods appear on the burst cluster and two jobs' summaries name it.
 
-The first run on a node also pulls the image, 1.3 GB, so give it an extra minute. Then push [the drill](../.github/workflows/runner-drill.yaml) to see 20 jobs at once.
+The jobs are five minutes long on purpose. The burst only starts after the primary has been full for `full-for`, so shorter jobs would finish on the primary before it's needed.
 
 After that, send your developers [their page](developers.md).
 
-## Adding another pool
+## Adding another scale set
 
-One pool serves one repo, so a second repo gets a second pool. They don't affect each other.
+Each scale set bursts on its own, and they share the controller, KEDA, the policy and the settings.
 
-1. Copy `apps/runner-pool-appset.yaml` to a new file. Change the ApplicationSet name, the template name, the namespace, `releaseName`, and the `github.*` and size values.
-2. Set `POOL` to the new name.
-3. Repeat steps 4 to 7, and the two role bindings from step 2 if the hub is the primary.
+1. Copy `apps/arc-runners-appset.yaml` to a new file. Change the ApplicationSet name, the template name, the namespace, `releaseName` and the values.
+2. Set `NS` to the new namespace and apply `platform/arc/access.yaml` with that namespace in it.
+3. Repeat steps 6 to 9.

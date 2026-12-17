@@ -1,8 +1,8 @@
-# Burstable GitHub Actions runners on OpenShift
+# Bursting an ARC runner scale set on OpenShift
 
-Your self-hosted runners live on one OpenShift cluster, and most days that's enough. Then everyone pushes before a release and jobs sit in the queue. This sends the extra jobs to a second cluster, and takes that capacity back to zero when the queue is empty.
+You run GitHub's Actions Runner Controller (ARC) on your own OpenShift cluster, on a fixed amount of compute. Most days that's enough. Then everyone pushes before a release and jobs sit in the queue. This starts extra runners on a second cluster while the first one is full, and stops when it isn't.
 
-One label on the runner pool turns it on. Developers change one line in a workflow. It's built from KEDA, Argo CD, Open Cluster Management (the upstream of ACM) and GitHub's own runner image, with no service of its own to maintain.
+One label on the scale set turns it on. Developers change nothing. The decision comes from ARC's own metrics on the primary cluster, so nothing asks GitHub how long the queue is. It's built from ARC, KEDA, Argo CD, Prometheus and Open Cluster Management (the upstream of ACM), with no service of its own to maintain.
 
 | You want to | Read |
 |---|---|
@@ -14,80 +14,60 @@ One label on the runner pool turns it on. Developers change one line in a workfl
 
 Runners connect out to GitHub and ask for work. Nothing connects in, so there's no load balancer, Route or DNS name to set up.
 
-![Top row, turning it on: a labelled ApplicationSet, the ACM policy, the Placement, Argo CD and a smoke workflow. Bottom row, a burst: developers, the GitHub Actions queue, KEDA on both clusters, burst and primary runners, and the GitHub credential](images/runners.png)
+![Top row, turning it on: a labelled ApplicationSet, the ACM policy, the Placement, Argo CD and a smoke workflow. Bottom row, a burst: developers, the GitHub Actions queue, ARC on the primary, Prometheus, KEDA on the burst cluster, burst runners and the GitHub credential](images/arc-burst.png)
 
-1. **You label the runner pool's ApplicationSet** with `bursting.platform.io/runners=true`.
-2. **An ACM policy on the hub writes a twin**, the same chart with `burst.enabled=true`.
+1. **You label the scale set's ApplicationSet** with `bursting.platform.io/arc=true`.
+2. **An ACM policy on the hub writes a twin**, a pool of burst runners for the same scale set.
 3. **A Placement picks the burst cluster**, the one labelled `bursting.platform.io/role=target`.
 4. **Argo CD syncs the twin.** It's a KEDA ScaledJob with no pods.
-5. **KEDA on the burst cluster counts the jobs** in GitHub, queued and running, and takes off what the primary handles.
-6. **KEDA starts one pod for each job left over**, up to the burst maximum.
-7. **Each runner pulls one job, runs it and exits.** Nothing has to stop a busy runner to scale down.
+5. **ARC on the primary reports how busy it is**, and Prometheus holds the numbers.
+6. **KEDA on the burst cluster asks Prometheus** whether the primary has been full for two minutes.
+7. **If it has, KEDA starts burst runners.** Each one pulls one waiting job, runs it and exits.
 
-## How many runners start
+## How it decides
 
-The burst cluster only takes what the primary can't.
+The primary is full when every runner ARC may have is busy:
 
 ```
-new burst runners = jobs queued or running - primaryRunners - burst runners already there
+gha_busy_runners >= gha_max_runners, for the whole of the last 2 minutes
 ```
 
-With a primary pool of 4 and a burst maximum of 10:
+While that's true, KEDA keeps a set number of runners going on the burst cluster, 10 by default. When the primary has a free runner again, KEDA starts no more.
 
-| Jobs in GitHub | On the primary | On the burst cluster |
-|---|---|---|
-| 3 | 3 | 0 |
-| 10 | 4 | 6 |
-| 20 | 4 | 10, and 6 wait |
-
-The primary gets a plain ScaledJob that stops at 4. The burst cluster's does the subtraction with KEDA's own settings:
-
-```yaml
-maxReplicaCount: 14                         # primaryRunners + burstRunners
-scalingStrategy:
-  strategy: custom
-  customScalingQueueLengthDeduction: 4      # primaryRunners
-  customScalingRunningJobPercentage: "1.0"  # burst runners already there
-```
-
-`maxReplicaCount` is the two pools added together, because KEDA applies that cap before it takes the deduction off. The [chart](charts/runner-pool/templates/scaledjob.yaml) works it out from the two pool sizes.
+The burst runners aren't part of ARC. They're plain runners that register with the scale set's name as their label, and GitHub gives a job to either kind. That was the first thing tested: with the primary full, a plain runner on the second cluster picked up a job that asked for the scale set.
 
 ## What a burst looks like
 
-These are measured runs with three-minute jobs, a primary pool of 4, a burst maximum of 10 and the image already on the nodes.
+@@NUMBERS@@
 
-| | 5 jobs | 20 jobs |
-|---|---|---|
-| Most at once, primary / burst | 4 / 1 | 4 / 10 |
-| Jobs run, primary / burst | 4 / 1 | 8 / 12 |
-| Queued to running, first jobs | about 20 s | 28 to 35 s |
-| Whole run | 3 min 28 s | 7 min 6 s |
-| Failed jobs | 0 | 0 |
+## What you give up for not asking GitHub
 
-With 20 jobs, 14 started straight away and 6 waited for a slot. When the first 14 finished, 4 more started on the primary and only 2 on the burst cluster, so the overflow shrank with the queue. Both sides were at zero within seconds of the last job.
+ARC's metrics say the primary is full. They don't say how many jobs are waiting, because ARC only reports the jobs it has accepted and it accepts no more than its maximum. So:
+
+- **The burst is a fixed size**, not one runner for each waiting job.
+- **Runners that find no job stop by themselves** after 10 minutes. Until then they take the next job queued, even if the primary has room.
+- **A job that bursts waits about three minutes**, the two-minute window plus the time for the metric to arrive and a runner to start.
+- **If the primary is down, nothing bursts**, because there are no metrics to say it's full.
+
+If you'd rather count the queue, [the github-runners branch](https://github.com/naeemarsalan/ocp-hybrid-bursting/tree/github-runners) does that with KEDA's GitHub trigger and starts exactly one runner for each waiting job.
 
 ## Is it a good fit
 
 It suits builds and tests that can run on either cluster. Check these first:
 
-- **The job can't need a network only the primary reaches.** You don't choose which cluster it lands on.
-- **It can't need Docker or root.** `docker build`, `container:`, `services:` and `sudo` don't work here. [The developer page](docs/developers.md#what-a-runner-has) says what to do instead.
-- **One pool serves one repo.** For more repos, add more pools.
-
-## Why not ARC
-
-GitHub's [Actions Runner Controller](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller) is the usual way to run these on Kubernetes, and on one cluster it's a good choice. Across two, both can serve the same pool name from different runner groups, but GitHub decides which one gets each job and you can't set an order. Use ARC if both clusters are always on. Use this if one is home and the other is overflow.
+- **The job can't need a network only the primary reaches.** Once the primary is full, you don't choose which cluster it lands on.
+- **Burst runners have no Docker and no root.** If your ARC runners use a container mode, jobs that need it can't burst. [The developer page](docs/developers.md#what-a-runner-has) says what a burst runner has.
+- **The scale set serves one repo.** ARC can also serve an organisation, but the burst chart registers runners on a repo.
 
 ## What's in here
 
 ```
-apps/runner-pool-appset.yaml              the runner pool, and the only file you edit per pool
-charts/runner-pool                        ScaledJob, credential reference, service account
-platform/hub                              Placements and the policy that writes the twin
-platform/keda                             KEDA, for both clusters
-.github/workflows/runner-smoke.yaml       one job more than the primary can take
-.github/workflows/runner-drill.yaml       20 jobs at once
-.github/workflows/runner-example.yaml     an ordinary build, and what the runner has
+apps/arc-runners-appset.yaml              the ARC scale set, and the only file you edit per scale set
+charts/burst-runners                      ScaledJob, service account and the query
+platform/arc                              controller values, the SCC binding and the metrics scrape
+platform/hub                              Placements, settings and the policy that writes the twin
+platform/keda                             KEDA, for the burst cluster
+.github/workflows/arc-smoke.yaml          two jobs more than the primary can take
 docs/                                     deploy, developers, operations
 ```
 
