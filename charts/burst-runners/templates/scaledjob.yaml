@@ -44,7 +44,7 @@ spec:
             command: [bash, -euo, pipefail, -c]
             args:
               - |
-                repo=${CONFIG_URL#https://*/}
+                repo=${CONFIG_URL#https://*/}; repo=${repo%/}; repo=${repo%.git}
                 jq -n --arg name "$RUNNER" --arg label "$LABEL" \
                   '{name: $name, runner_group_id: 1, labels: [$label]}' |
                 curl -sS --fail-with-body --retry 3 --max-time 30 -X POST \

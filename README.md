@@ -49,6 +49,8 @@ These are measured runs with five-minute jobs, a primary maximum of 4, 10 burst 
 | Whole run | 8 min 33 s | 14 min 18 s |
 | Failed jobs | 0 | 0 |
 
+Those runs had the hub as the primary. The 6-job run was repeated with the primary on a separate managed cluster, a single-node one, and gave the same split: 4 on the primary, 2 on the burst cluster, none failed.
+
 With 20 jobs, 4 started on the primary straight away and 10 on the burst cluster three minutes later. When the primary's first 4 finished it took 4 more by itself. The last 2 waited for a second burst, which started 10 runners for 2 jobs. The 8 with nothing to do stopped 10 minutes later, and so did the 8 spare ones in the 6-job run.
 
 ## What you give up for not asking GitHub
@@ -73,7 +75,7 @@ It suits builds and tests that can run on either cluster. Check these first:
 ## What's in here
 
 ```
-apps/arc-runners-appset.yaml              the ARC scale set, and the only file you edit per scale set
+apps/arc-runners-appset.yaml              the ARC scale set, one file per scale set
 charts/burst-runners                      ScaledJob, service account and the query
 platform/arc                              controller values, the SCC binding and the metrics scrape
 platform/hub                              Placements, settings and the policy that writes the twin

@@ -6,7 +6,7 @@ What to set, how to keep it safe, and where to look when it stops.
 
 There are three places, and each has one owner.
 
-**The scale set** is GitHub's chart, so its values are [GitHub's](https://docs.github.com/en/actions/tutorials/use-actions-runner-controller/deploy-runner-scale-sets). They sit under `valuesObject` in [the ApplicationSet](../apps/arc-runners-appset.yaml). The burst reads three of them, so both clusters always agree:
+**The scale set** is GitHub's chart, so its values are [GitHub's](https://docs.github.com/en/actions/tutorials/use-actions-runner-controller/deploy-runner-scale-sets). They sit under `valuesObject` in [the ApplicationSet](../apps/arc-runners-appset.yaml). The burst side takes the first, second and last of these from here, so both clusters always agree:
 
 | Value | Level | What it does |
 |---|---|---|

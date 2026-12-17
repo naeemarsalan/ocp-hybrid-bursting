@@ -25,11 +25,21 @@ Most failed installs come from something missing here.
 | The `application-manager` add-on on both | `oc get managedclusteraddon -n <cluster>` |
 | The hub managing itself as `local-cluster`, with the `config-policy-controller` and `governance-policy-framework` add-ons | `oc get managedclusteraddon -n local-cluster` |
 | A Prometheus the burst cluster can query, that can receive metrics from the primary | `curl <url>/api/v1/query?query=up` from the burst cluster |
-| Both clusters able to reach GitHub over HTTPS | [The hosts a runner needs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#accessible-domains-by-function), plus `ghcr.io` for the images and charts |
+| Both clusters able to reach GitHub over HTTPS | [The hosts a runner needs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#accessible-domains-by-function), plus `ghcr.io` for the images |
+| The hub able to reach `ghcr.io` and your Git server | Argo CD on the hub pulls GitHub's chart and the burst chart from there |
 | Admin on the GitHub repo whose jobs will run here | The repo has a Settings tab |
 | `helm` on your machine | `helm version` |
 
-The hub can be its own cluster or double as the primary. Its own cluster is better for production, because losing the primary doesn't take the hub with it. The steps say where it matters.
+### Where the primary is
+
+The primary is wherever ARC runs. It can be a cluster the hub manages or the hub itself, and both were tested.
+
+| The primary is | What's different |
+|---|---|
+| A managed cluster | Nothing. This is the layout the steps assume, and the better one for production, because losing the primary doesn't take the hub with it |
+| The hub | Two extra things in [step 2](#2-set-up-the-hub), marked there |
+
+Every command says which cluster it's for with `--context`. Steps 3, 4 and 6 run against the primary, not the hub, so check `PRIMARY` before you paste.
 
 Set these in every terminal you use:
 
@@ -44,7 +54,7 @@ NS=arc-runners                 # namespace of the scale set, the same on both cl
 
 ## 1. Prepare the repo
 
-Argo CD deploys from Git, so your settings have to be in a repo it can read. Copy this branch to your own Git server, then edit two files.
+Argo CD deploys from Git, so your settings have to be in a repo it can read. Copy this branch to your own Git server, without the `.github` folder for now, then edit two files.
 
 [apps/arc-runners-appset.yaml](../apps/arc-runners-appset.yaml) is the scale set. Its values are the ones GitHub's chart takes:
 
@@ -66,7 +76,7 @@ Argo CD deploys from Git, so your settings have to be in a repo it can read. Cop
 
 Commit and push. If your copy is private, Argo CD needs a [repository secret](https://argo-cd.readthedocs.io/en/stable/operator-manual/declarative-setup/#repositories) in `openshift-gitops`. An SSH URL always needs one, even for a public repo.
 
-The workflow in `.github/workflows` belongs in the repo whose jobs run here. It starts on pushes to `arc-burst`, so change the branch name if yours is different, and `runs-on` if you changed the name. Don't push it until step 9.
+The two workflows in `.github/workflows` belong in the repo whose jobs run here, which can be the same repo or another. They start as soon as they're pushed to a branch called `arc-burst`, so keep them back until step 9. Change the branch name in them if yours is different, and `runs-on` if you changed the name.
 
 **Check:** the files show your values.
 
@@ -102,20 +112,23 @@ oc --context $HUB label managedcluster $BURST_NAME   bursting.platform.io/role=t
 oc --context $HUB apply -f platform/hub/placements.yaml
 ```
 
-**Only if the hub is also the primary**, register it in Argo CD:
+The role labels also register the clusters in Argo CD. A managed primary needs nothing more: Argo CD reaches it with the access ACM already has, and that's enough to install the scale set.
+
+**Only if the hub is also the primary**, do two more things. Register the hub in Argo CD under its ACM name:
 
 ```bash
 oc --context $HUB apply -f platform/hub/in-cluster-primary.yaml
 ```
 
-Argo CD on the primary also has to be allowed to create what GitHub's chart contains, which includes a Role for the ARC controller. Argo CD's default rights on its own cluster don't cover that. This was tested with an Argo CD that has cluster-admin there.
+And make sure Argo CD is allowed to create what GitHub's chart contains on its own cluster, which includes a Role for the ARC controller. Its default rights there don't cover that. This was tested with an Argo CD that has cluster-admin on the hub.
 
-**Check:** `burst-primary` lists the primary, `burst-targets` lists the burst cluster, and the GitOpsCluster says `successful`.
+**Check:** `burst-primary` lists the primary, `burst-targets` lists the burst cluster, and the GitOpsCluster says `successful`. A managed primary also has a cluster secret in Argo CD.
 
 ```bash
 oc --context $HUB -n openshift-gitops get placementdecisions \
   -o custom-columns=NAME:.metadata.name,CLUSTERS:.status.decisions[*].clusterName
 oc --context $HUB -n openshift-gitops get gitopscluster burst-gitops -o jsonpath='{.status.phase}{"\n"}'
+oc --context $HUB -n openshift-gitops get secret -l argocd.argoproj.io/secret-type=cluster
 ```
 
 An empty list nearly always means a missing binding or a label on the wrong cluster.
@@ -139,6 +152,8 @@ oc --context $PRIMARY create namespace $NS
 oc --context $PRIMARY apply -f platform/arc/access.yaml
 ```
 
+The file names the `arc-runners` namespace. Change it there if yours is different.
+
 **Check:** the controller is Running.
 
 ```bash
@@ -159,11 +174,27 @@ Then send them on. How depends on what you run:
 
 | You have | Do this |
 |---|---|
-| A Prometheus or Thanos outside the clusters | Add a `remoteWrite` to the user workload monitoring config, keeping only `gha_.*` |
+| A Prometheus or Thanos outside the clusters | Add a `remoteWrite` to the primary's user workload monitoring config, as below |
 | ACM Observability | Add `gha_busy_runners` and `gha_max_runners` to its custom metrics allowlist |
 | Neither | Expose the primary's Thanos Querier to the burst cluster and use it as `prometheusUrl`, with a token in `prometheusAuthSecret` |
 
-**Check:** you can only finish this one after step 7, because the listener starts with the scale set. Come back then, and this should return the scale set's `maxRunners`:
+For the first one, this goes under `prometheus:` in the `user-workload-monitoring-config` ConfigMap, in `openshift-user-workload-monitoring` on the primary. It keeps only the ARC metrics:
+
+```yaml
+remoteWrite:
+  - url: <prometheus>/api/v1/write
+    writeRelabelConfigs:
+      - { action: keep, regex: gha_.*, sourceLabels: [__name__] }
+```
+
+Look at the ConfigMap before you change it, and add to what's there. On a cluster managed by ACM it often exists already, with settings ACM Observability wrote, and replacing it removes them:
+
+```bash
+oc --context $PRIMARY -n openshift-user-workload-monitoring get configmap user-workload-monitoring-config -o yaml
+oc --context $PRIMARY -n openshift-user-workload-monitoring edit configmap user-workload-monitoring-config
+```
+
+**Check:** you can only finish this one after step 7, because the listener starts with the scale set. Come back then, and this should return the scale set's `maxRunners`. Use your `runnerScaleSetName` if you changed it:
 
 ```bash
 curl -s "<prometheusUrl>/api/v1/query" --data-urlencode 'query=max(gha_max_runners{name="arc-burst"})'
@@ -240,6 +271,14 @@ Now go back and finish [the check in step 4](#4-get-the-arc-metrics-into-prometh
 ## 8. Turn bursting on
 
 The policy is the automation behind the label. Apply it and its settings once, then label each scale set that may burst.
+
+If you set `prometheusAuthSecret`, create that Secret first, in the scale set's namespace on the burst cluster. It needs two keys, `token` and `ca.crt`:
+
+```bash
+oc --context $BURST -n $NS create secret generic <name> --from-file=token=./prom-token --from-file=ca.crt=./prom-ca.crt
+```
+
+Then:
 
 ```bash
 oc --context $HUB apply -f platform/hub/burst-settings.yaml

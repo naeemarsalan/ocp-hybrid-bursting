@@ -1,5 +1,5 @@
-# Clusters stay in their existing ManagedClusterSets (already bound
-# to openshift-gitops). A dedicated "burst" set is the production shape.
+# Placements only see clusters in a ManagedClusterSet that is bound to
+# openshift-gitops. The deploy guide shows how to bind yours.
 apiVersion: cluster.open-cluster-management.io/v1beta1
 kind: Placement
 metadata: { name: burst-primary, namespace: openshift-gitops }

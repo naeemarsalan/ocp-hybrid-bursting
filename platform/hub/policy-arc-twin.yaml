@@ -24,11 +24,18 @@ spec:
           evaluationInterval: { compliant: 15s, noncompliant: 15s }
           object-templates-raw: |
             {{- $cfg := (lookup "v1" "ConfigMap" "openshift-gitops" "burst-settings").data }}
+            {{- if $cfg }}
             {{- range $as := (lookup "argoproj.io/v1alpha1" "ApplicationSet" "openshift-gitops" "" "bursting.platform.io/arc=true").items }}
             {{- $name := $as.metadata.name }}
             {{- $spec := $as.spec.template.spec }}
-            {{- $arc := $spec.source.helm.valuesObject }}
-            {{- $ann := $as.metadata.annotations }}
+            {{- $arc := dig "source" "helm" "valuesObject" "" $spec }}
+            {{- if $arc }}
+            {{- $burst := "10" }}
+            {{- $fullFor := "2m" }}
+            {{- with $as.metadata.annotations }}
+            {{- with (index . "bursting.platform.io/burst-runners") }}{{ $burst = . }}{{ end }}
+            {{- with (index . "bursting.platform.io/full-for") }}{{ $fullFor = . }}{{ end }}
+            {{- end }}
             {{- /* mustonlyhave replaces the spec. musthave would merge its lists, so a
                    changed parameter would be added next to the old one. */}}
             - complianceType: mustonlyhave
@@ -69,12 +76,14 @@ spec:
                             - { name: github.configUrl, value: {{ $arc.githubConfigUrl }} }
                             - { name: credentialSecret, value: {{ $arc.githubConfigSecret }} }
                             - { name: prometheus.url, value: {{ $cfg.prometheusUrl }} }
-                            - { name: prometheus.authSecret, value: '{{ $cfg.prometheusAuthSecret }}' }
-                            - { name: burstRunners, value: '{{ index $ann "bursting.platform.io/burst-runners" | default "10" }}' }
-                            - { name: fullFor, value: '{{ index $ann "bursting.platform.io/full-for" | default "2m" }}' }
+                            - { name: prometheus.authSecret, value: '{{ $cfg.prometheusAuthSecret | default "" }}' }
+                            - { name: burstRunners, value: '{{ $burst }}' }
+                            - { name: fullFor, value: '{{ $fullFor }}' }
                       syncPolicy:
                         automated: { prune: true, selfHeal: true }
                         syncOptions: [CreateNamespace=true]
+            {{- end }}
+            {{- end }}
             {{- end }}
 ---
 apiVersion: cluster.open-cluster-management.io/v1beta1
