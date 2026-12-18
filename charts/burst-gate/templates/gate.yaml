@@ -1,0 +1,54 @@
+# The gate. ARC's scale set has nothing KEDA can scale, so KEDA scales this
+# instead: 0 replicas is closed, 1 is open. The burst-arc-gate policy copies
+# that onto the scale set's maxRunners. The pod itself does nothing.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    bursting.platform.io/gate: "true"
+  annotations:
+    bursting.platform.io/scale-set: {{ required "burstScaleSet is required" .Values.burstScaleSet }}
+    bursting.platform.io/burst-runners: {{ .Values.burstRunners | quote }}
+spec:
+  replicas: 0
+  selector:
+    matchLabels: { app: {{ .Release.Name }} }
+  template:
+    metadata:
+      labels: { app: {{ .Release.Name }} }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: gate
+          image: {{ .Values.image }}
+          resources:
+            requests: { cpu: 1m, memory: 8Mi }
+            limits: { memory: 16Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  scaleTargetRef: { name: {{ .Release.Name }} }
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  pollingInterval: {{ .Values.pollingInterval }}
+  cooldownPeriod: {{ .Values.closeAfterSeconds }}
+  triggers:
+    # The only signal is the primary's own ARC metrics. KEDA never asks GitHub.
+    - type: prometheus
+      metadata:
+        serverAddress: {{ required "prometheus.url is required" .Values.prometheus.url }}
+        query: {{ include "burst-gate.query" . | quote }}
+        threshold: "1"
+        {{- if .Values.prometheus.authSecret }}
+        authModes: bearer
+        {{- end }}
+      {{- if .Values.prometheus.authSecret }}
+      authenticationRef: { name: {{ .Release.Name }} }
+      {{- end }}

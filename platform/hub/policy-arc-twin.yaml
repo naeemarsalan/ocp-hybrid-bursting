@@ -1,8 +1,12 @@
 # For every ApplicationSet labelled bursting.platform.io/arc=true that
-# installs an ARC runner scale set, create <name>-burst: the burst-runners chart
-# for the same scale set, placed on the clusters selected by Placement
-# burst-targets. Settings come from ConfigMap burst-settings and from two
-# optional annotations on the ApplicationSet.
+# installs an ARC runner scale set, create <name>-burst. It puts two things on
+# the clusters selected by Placement burst-targets:
+#   1. the same scale set chart with the same values, under the name
+#      <scale set>-<cluster>, closed (maxRunners 0) and carrying the primary's
+#      scale set name as a label, so the same runs-on reaches it
+#   2. the burst-gate chart, which opens it while the primary is full
+# Settings come from ConfigMap burst-settings and from two optional
+# annotations on the ApplicationSet.
 apiVersion: policy.open-cluster-management.io/v1
 kind: Policy
 metadata:
@@ -30,12 +34,14 @@ spec:
             {{- $spec := $as.spec.template.spec }}
             {{- $arc := dig "source" "helm" "valuesObject" "" $spec }}
             {{- if $arc }}
+            {{- $set := $arc.runnerScaleSetName | default $spec.source.helm.releaseName }}
             {{- $burst := "10" }}
             {{- $fullFor := "2m" }}
             {{- with $as.metadata.annotations }}
             {{- with (index . "bursting.platform.io/burst-runners") }}{{ $burst = . }}{{ end }}
             {{- with (index . "bursting.platform.io/full-for") }}{{ $fullFor = . }}{{ end }}
             {{- end }}
+            {{- $labels := $arc.scaleSetLabels | default list }}
             {{- /* mustonlyhave replaces the spec. musthave would merge its lists, so a
                    changed parameter would be added next to the old one. */}}
             - complianceType: mustonlyhave
@@ -64,24 +70,42 @@ spec:
                       destination:
                         server: '{{ "{{server}}" }}'
                         namespace: {{ $spec.destination.namespace }}
-                      source:
-                        repoURL: {{ $cfg.chartRepo }}
-                        targetRevision: {{ $cfg.chartRevision }}
-                        path: {{ $cfg.chartPath }}
-                        helm:
-                          releaseName: burst-runners
-                          parameters:
-                            - { name: clusterName, value: '{{ "{{name}}" }}' }
-                            - { name: scaleSetName, value: {{ $arc.runnerScaleSetName }} }
-                            - { name: github.configUrl, value: {{ $arc.githubConfigUrl }} }
-                            - { name: credentialSecret, value: {{ $arc.githubConfigSecret }} }
-                            - { name: prometheus.url, value: {{ $cfg.prometheusUrl }} }
-                            - { name: prometheus.authSecret, value: '{{ $cfg.prometheusAuthSecret | default "" }}' }
-                            - { name: burstRunners, value: '{{ $burst }}' }
-                            - { name: fullFor, value: '{{ $fullFor }}' }
+                      sources:
+                        # The primary's scale set again: same chart, same values.
+                        # Parameters win over values, so these are the only differences.
+                        - repoURL: {{ $spec.source.repoURL }}
+                          chart: {{ $spec.source.chart }}
+                          targetRevision: {{ $spec.source.targetRevision }}
+                          helm:
+                            releaseName: {{ $set }}-burst
+                            valuesObject: {{ $arc | toRawJson }}
+                            parameters:
+                              - { name: runnerScaleSetName, value: '{{ $set }}-{{ "{{name}}" }}' }
+                              - { name: minRunners, value: '0' }
+                              - { name: maxRunners, value: '0' }
+                              {{- range $i, $l := $labels }}
+                              - { name: 'scaleSetLabels[{{ $i }}]', value: {{ $l }} }
+                              {{- end }}
+                              - { name: 'scaleSetLabels[{{ len $labels }}]', value: {{ $set }} }
+                        - repoURL: {{ $cfg.chartRepo }}
+                          targetRevision: {{ $cfg.chartRevision }}
+                          path: {{ $cfg.chartPath }}
+                          helm:
+                            releaseName: burst-gate
+                            parameters:
+                              - { name: scaleSetName, value: {{ $set }} }
+                              - { name: burstScaleSet, value: '{{ $set }}-{{ "{{name}}" }}' }
+                              - { name: prometheus.url, value: {{ $cfg.prometheusUrl }} }
+                              - { name: prometheus.authSecret, value: '{{ $cfg.prometheusAuthSecret | default "" }}' }
+                              - { name: burstRunners, value: '{{ $burst }}' }
+                              - { name: fullFor, value: '{{ $fullFor }}' }
+                      # The gate writes these two fields, so Argo CD leaves them alone.
+                      ignoreDifferences:
+                        - { group: actions.github.com, kind: AutoscalingRunnerSet, jsonPointers: [/spec/maxRunners] }
+                        - { group: apps, kind: Deployment, jsonPointers: [/spec/replicas] }
                       syncPolicy:
                         automated: { prune: true, selfHeal: true }
-                        syncOptions: [CreateNamespace=true]
+                        syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true]
             {{- end }}
             {{- end }}
             {{- end }}

@@ -7,7 +7,7 @@ metadata:
   namespace: openshift-gitops
 data:
   chartRepo: git@github.com:naeemarsalan/ocp-hybrid-bursting.git
-  chartRevision: arc-burst
-  chartPath: charts/burst-runners
+  chartRevision: arc-gated
+  chartPath: charts/burst-gate
   prometheusUrl: https://prometheus.example.com
   prometheusAuthSecret: ""

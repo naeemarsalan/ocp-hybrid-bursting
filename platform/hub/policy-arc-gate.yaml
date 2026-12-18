@@ -1,0 +1,51 @@
+# Runs on every burst cluster. For each gate Deployment it finds, it sets
+# maxRunners on the scale set the gate names: the burst limit while KEDA holds
+# the gate at 1 replica, and 0 while it holds it at 0. ARC has nothing KEDA can
+# scale directly, and this is the link between the two.
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: burst-arc-gate
+  namespace: openshift-gitops
+spec:
+  disabled: false
+  remediationAction: enforce
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: burst-arc-gate
+        spec:
+          remediationAction: enforce
+          severity: medium
+          evaluationInterval: { compliant: 10s, noncompliant: 10s }
+          object-templates-raw: |
+            {{- range $d := (lookup "apps/v1" "Deployment" "" "" "bursting.platform.io/gate=true").items }}
+            {{- $ns := $d.metadata.namespace }}
+            {{- $set := index $d.metadata.annotations "bursting.platform.io/scale-set" }}
+            {{- /* Skip a gate whose scale set isn't there yet, or the policy would try to create one. */}}
+            {{- if (lookup "actions.github.com/v1alpha1" "AutoscalingRunnerSet" $ns $set) }}
+            {{- $max := 0 }}
+            {{- if $d.spec.replicas }}{{ $max = (index $d.metadata.annotations "bursting.platform.io/burst-runners") | toInt }}{{ end }}
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: actions.github.com/v1alpha1
+                kind: AutoscalingRunnerSet
+                metadata:
+                  name: {{ $set }}
+                  namespace: {{ $ns }}
+                spec:
+                  maxRunners: {{ $max }}
+            {{- end }}
+            {{- end }}
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: PlacementBinding
+metadata: { name: burst-arc-gate, namespace: openshift-gitops }
+placementRef:
+  apiGroup: cluster.open-cluster-management.io
+  kind: Placement
+  name: burst-targets
+subjects:
+  - { apiGroup: policy.open-cluster-management.io, kind: Policy, name: burst-arc-gate }

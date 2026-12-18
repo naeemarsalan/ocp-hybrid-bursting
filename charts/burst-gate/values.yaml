@@ -1,0 +1,10 @@
+scaleSetName: ""              # the scale set on the primary, as its ARC metrics name it
+burstScaleSet: ""             # the AutoscalingRunnerSet on this cluster that the gate opens
+burstRunners: 10              # maxRunners of the burst scale set while the gate is open
+fullFor: 2m                   # how long the primary must stay full before the gate opens
+closeAfterSeconds: 180        # how long the gate stays open after the primary stops being full
+prometheus:
+  url: ""                     # the Prometheus that holds the primary's ARC metrics
+  authSecret: ""              # optional Secret with "token" and "ca.crt"
+pollingInterval: 30
+image: registry.k8s.io/pause:3.10
