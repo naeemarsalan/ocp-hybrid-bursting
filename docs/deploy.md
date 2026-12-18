@@ -270,7 +270,7 @@ Now go back and finish [the check in step 4](#4-get-the-arc-metrics-into-prometh
 
 ## 8. Turn bursting on
 
-The policy is the automation behind the label. Apply it and its settings once, then label each scale set that may burst.
+The policy is the automation behind the label. Apply it and its settings once, then label each scale set that may burst. [How the label works](operations.md#how-the-label-works) says what it reads and what it writes.
 
 If you set `prometheusAuthSecret`, create that Secret first, in the scale set's namespace on the burst cluster. It needs two keys, `token` and `ca.crt`:
 

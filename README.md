@@ -17,7 +17,7 @@ Runners connect out to GitHub and ask for work. Nothing connects in, so there's 
 ![Top row, turning it on: a labelled ApplicationSet, the ACM policy, the Placement, Argo CD and a smoke workflow. Bottom row, a burst: developers, the GitHub Actions queue, ARC on the primary, Prometheus, KEDA on the burst cluster, burst runners and the GitHub credential](images/arc-burst.png)
 
 1. **You label the scale set's ApplicationSet** with `bursting.platform.io/arc=true`.
-2. **An ACM policy on the hub writes a twin**, a pool of burst runners for the same scale set.
+2. **An ACM policy on the hub writes a twin**, a pool of burst runners for the same scale set. [How the label works](docs/operations.md#how-the-label-works) has the detail.
 3. **A Placement picks the burst cluster**, the one labelled `bursting.platform.io/role=target`.
 4. **Argo CD syncs the twin.** It's a KEDA ScaledJob with no pods.
 5. **ARC on the primary reports how busy it is**, and Prometheus holds the numbers.

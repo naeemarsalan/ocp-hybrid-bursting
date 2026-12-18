@@ -34,6 +34,32 @@ Change any of them, apply the file, and the policy updates the twin within a min
 
 [The burst chart](../charts/burst-runners/values.yaml) has a few more values with sensible defaults, such as `resources`, `image`, `idleTimeoutSeconds` and `activeDeadlineSeconds`. Change them in the chart.
 
+## How the label works
+
+The label does nothing by itself. [An ACM policy](../platform/hub/policy-arc-twin.yaml) on the hub watches for it and writes the burst side for you, so the two sides can't drift apart.
+
+Every 15 seconds the policy looks in `openshift-gitops` for ApplicationSets labelled `bursting.platform.io/arc=true`. For each one it writes a second ApplicationSet, the twin, named `<name>-burst`:
+
+| The twin's | Comes from |
+|---|---|
+| Scale set name, GitHub URL and Secret name | The scale set's own `valuesObject` |
+| Namespace and Argo CD project | The scale set's ApplicationSet |
+| Burst size and full-for time | The two annotations, or 10 and 2m if they're missing |
+| Chart location and Prometheus | The `burst-settings` ConfigMap |
+| Clusters | The `burst-targets` Placement, so every cluster with the `target` role gets a copy |
+
+Argo CD then deploys [the burst chart](../charts/burst-runners) from the twin, the same way it deploys anything else.
+
+The policy enforces what it writes:
+
+- **Change the scale set or the settings** and the twin follows within a minute.
+- **Edit the twin by hand** and the policy puts it back. Change the source instead.
+- **Remove the label** and the policy deletes the twin, and Argo CD removes the burst runners with it.
+- **Leave out the `burst-settings` ConfigMap** and the policy writes nothing.
+- **Label an ApplicationSet that isn't an ARC scale set** and the policy skips it.
+
+The policy only runs on the hub. It reads and writes ApplicationSets there and never touches the primary or the burst cluster directly.
+
 ## How the burst decides
 
 KEDA on the burst cluster asks Prometheus one question every 30 seconds: has every runner on the primary been busy for the whole of `full-for`?
