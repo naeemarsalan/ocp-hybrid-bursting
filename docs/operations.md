@@ -55,7 +55,7 @@ The policy enforces what it writes:
 - **Change the scale set or the settings** and the twin follows within a minute.
 - **Edit the twin by hand** and the policy puts it back. Change the source instead.
 - **Remove the label** and the policy deletes the twin, and Argo CD removes the burst runners with it.
-- **Leave out the `burst-settings` ConfigMap** and the policy writes nothing.
+- **Delete the `burst-settings` ConfigMap** and the policy removes every twin within seconds, and the burst runners go with them. It still reports Compliant, because it has nothing left to check. Apply the ConfigMap again and the twins come back.
 - **Label an ApplicationSet that isn't an ARC scale set** and the policy skips it.
 
 The policy only runs on the hub. It reads and writes ApplicationSets there and never touches the primary or the burst cluster directly.
@@ -161,7 +161,7 @@ oc --context $BURST -n $NS logs <pod> -c runner                    # what the ru
 | Job queued, no pods on the primary | `runs-on` doesn't match `runnerScaleSetName`, or the listener is down | Make them the same. Check the listener pod in `arc-systems` |
 | Runner pods on the primary rejected, mentions SCC | The `nonroot-v2` binding is missing | Apply [platform/arc/access.yaml](../platform/arc/access.yaml) |
 | Runner pods on the primary Pending | `maxRunners` is more than the cluster can hold | Lower it. The burst doesn't start while they're Pending |
-| The primary is full and nothing bursts, no twin | The label or the policy | Check the label, then that the `burst-arc-twin` policy is Compliant |
+| The primary is full and nothing bursts, no twin | The label, the policy or its settings | Check the label, that the `burst-arc-twin` policy is Compliant, and that the `burst-settings` ConfigMap exists. The policy stays Compliant without it |
 | The primary is full and nothing bursts, twin is there | The metrics aren't in Prometheus | Run [the check in step 4](deploy.md#4-get-the-arc-metrics-into-prometheus) |
 | ScaledJob not Ready | KEDA can't reach or query Prometheus | Check `prometheusUrl` and `prometheusAuthSecret`, from the burst cluster |
 | `register` says `Bad credentials` | Token wrong, expired or revoked | [Replace it](#the-token) |
