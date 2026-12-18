@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 30
 ```
 
-Set `timeout-minutes` yourself. GitHub's default is 6 hours, and a burst runner is stopped after 2 unless the platform team changed it.
+Set `timeout-minutes` yourself. GitHub's default is 6 hours.
 
 ## What to expect
 
@@ -22,7 +22,7 @@ Every job gets a new pod that's thrown away afterwards, so nothing is left over 
 
 ## What a runner has
 
-It's GitHub's own runner image with no root access, so it isn't the same as `ubuntu-latest`.
+It's GitHub's own runner image with no root access, so it isn't the same as `ubuntu-latest`. Both clusters run the same one.
 
 | | |
 |---|---|

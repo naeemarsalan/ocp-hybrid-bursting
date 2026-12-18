@@ -6,7 +6,7 @@ This takes you from an ARC runner scale set on one OpenShift cluster to jobs bur
 |---|---|---|
 | [1. Prepare the repo](#1-prepare-the-repo) | Git | Once |
 | [2. Set up the hub](#2-set-up-the-hub) | Hub | Once |
-| [3. Install ARC on the primary](#3-install-arc-on-the-primary) | Primary | Once |
+| [3. Install ARC on both clusters](#3-install-arc-on-both-clusters) | Primary, burst cluster | Once |
 | [4. Get the ARC metrics into Prometheus](#4-get-the-arc-metrics-into-prometheus) | Primary, Prometheus | Once |
 | [5. Install KEDA on the burst cluster](#5-install-keda-on-the-burst-cluster) | Burst cluster | Once |
 | [6. Create the GitHub credential](#6-create-the-github-credential) | GitHub, both clusters | Per scale set |
@@ -22,7 +22,7 @@ Most failed installs come from something missing here.
 |---|---|
 | A hub with ACM and [OpenShift GitOps](https://docs.redhat.com/en/documentation/red_hat_openshift_gitops/1.20/html-single/installing_gitops/index) | Both operators show Succeeded in `oc get csv -A` |
 | A primary and a burst cluster, both imported into ACM | `oc get managedclusters` shows both Available |
-| The `application-manager` add-on on both | `oc get managedclusteraddon -n <cluster>` |
+| The `application-manager` add-on on both, and the `config-policy-controller` and `governance-policy-framework` add-ons on the burst cluster | `oc get managedclusteraddon -n <cluster>` |
 | The hub managing itself as `local-cluster`, with the `config-policy-controller` and `governance-policy-framework` add-ons | `oc get managedclusteraddon -n local-cluster` |
 | A Prometheus the burst cluster can query, that can receive metrics from the primary | `curl <url>/api/v1/query?query=up` from the burst cluster |
 | Both clusters able to reach GitHub over HTTPS | [The hosts a runner needs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#accessible-domains-by-function), plus `ghcr.io` for the images |
@@ -39,7 +39,7 @@ The primary is wherever ARC runs. It can be a cluster the hub manages or the hub
 | A managed cluster | Nothing. This is the layout the steps assume, and the better one for production, because losing the primary doesn't take the hub with it |
 | The hub | Two extra things in [step 2](#2-set-up-the-hub), marked there |
 
-Every command says which cluster it's for with `--context`. Steps 3, 4 and 6 run against the primary, not the hub, so check `PRIMARY` before you paste.
+Every command says which cluster it's for with `--context`. Steps 3, 4 and 6 run against the primary or the burst cluster, not the hub, so check `PRIMARY` and `BURST` before you paste.
 
 Set these in every terminal you use:
 
@@ -63,7 +63,7 @@ Argo CD deploys from Git, so your settings have to be in a repo it can read. Cop
 | `githubConfigUrl` | The repo whose jobs will run here |
 | `runnerScaleSetName` | What developers put in `runs-on` |
 | `maxRunners` | The most jobs the primary runs at once |
-| `bursting.platform.io/burst-runners` | The most runners on the burst cluster |
+| `bursting.platform.io/burst-runners` | The most jobs the burst cluster runs at once |
 | `bursting.platform.io/full-for` | How long the primary must stay full before the burst starts |
 
 [platform/hub/burst-settings.yaml](../platform/hub/burst-settings.yaml) is shared by every scale set:
@@ -112,7 +112,7 @@ oc --context $HUB label managedcluster $BURST_NAME   bursting.platform.io/role=t
 oc --context $HUB apply -f platform/hub/placements.yaml
 ```
 
-The role labels also register the clusters in Argo CD. A managed primary needs nothing more: Argo CD reaches it with the access ACM already has, and that's enough to install the scale set.
+The role labels also register the clusters in Argo CD. A managed cluster needs nothing more: Argo CD reaches it with the access ACM already has, and that's enough to install the scale set.
 
 **Only if the hub is also the primary**, do two more things. Register the hub in Argo CD under its ACM name:
 
@@ -133,19 +133,21 @@ oc --context $HUB -n openshift-gitops get secret -l argocd.argoproj.io/secret-ty
 
 An empty list nearly always means a missing binding or a label on the wrong cluster.
 
-## 3. Install ARC on the primary
+## 3. Install ARC on both clusters
 
-ARC is GitHub's controller. It's a platform component like KEDA, so it's installed once and every scale set uses it. Skip the install if you already run it, but check its metrics are on.
+ARC is GitHub's controller, and the same one runs the scale set on each cluster. It's a platform component like KEDA, so it's installed once per cluster and every scale set uses it. Skip the install where you already run it, but check its metrics are on.
 
 ```bash
-helm --kube-context $PRIMARY install arc \
-  oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller \
-  --version 0.15.1 -n arc-systems --create-namespace -f platform/arc/controller-values.yaml
+for c in $PRIMARY $BURST; do
+  helm --kube-context $c install arc \
+    oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller \
+    --version 0.15.1 -n arc-systems --create-namespace -f platform/arc/controller-values.yaml
+done
 ```
 
-[The values file](../platform/arc/controller-values.yaml) turns the metrics on. They're off by default and the burst depends on them.
+[The values file](../platform/arc/controller-values.yaml) turns the metrics on. They're off by default and the burst depends on the primary's.
 
-GitHub's runner image runs as user 1001, which OpenShift's default SCC doesn't allow. [This binding](../platform/arc/access.yaml) lets the runner pods use the built-in `nonroot-v2` SCC:
+GitHub's runner image runs as user 1001, which OpenShift's default SCC doesn't allow. [This binding](../platform/arc/access.yaml) lets the runner pods on the primary use the built-in `nonroot-v2` SCC. The burst cluster gets the same binding from the twin, so there's nothing to apply there:
 
 ```bash
 oc --context $PRIMARY create namespace $NS
@@ -154,10 +156,10 @@ oc --context $PRIMARY apply -f platform/arc/access.yaml
 
 The file names the `arc-runners` namespace. Change it there if yours is different.
 
-**Check:** the controller is Running.
+**Check:** the controller is Running on both.
 
 ```bash
-oc --context $PRIMARY -n arc-systems get pods
+for c in $PRIMARY $BURST; do oc --context $c -n arc-systems get pods; done
 ```
 
 ## 4. Get the ARC metrics into Prometheus
@@ -202,7 +204,7 @@ curl -s "<prometheusUrl>/api/v1/query" --data-urlencode 'query=max(gha_max_runne
 
 ## 5. Install KEDA on the burst cluster
 
-KEDA reads Prometheus and starts the burst runners. Only the burst cluster needs it, because ARC does the scaling on the primary.
+KEDA reads Prometheus and opens the burst scale set when the primary is full. Only the burst cluster needs it. It doesn't start runners: ARC does that on both clusters.
 
 This is the Custom Metrics Autoscaler, Red Hat's build of KEDA. Remove the community operator first if it's there.
 
@@ -220,7 +222,7 @@ oc --context $BURST -n openshift-keda get pods
 
 ## 6. Create the GitHub credential
 
-ARC uses it to register the scale set and its runners. Each burst runner uses it once, to register itself. KEDA doesn't use it at all.
+ARC uses it to register the scale set and its runners, on both clusters. KEDA doesn't use it at all.
 
 Make a [fine-grained token](https://github.com/settings/personal-access-tokens/new):
 
@@ -270,7 +272,7 @@ Now go back and finish [the check in step 4](#4-get-the-arc-metrics-into-prometh
 
 ## 8. Turn bursting on
 
-The policy is the automation behind the label. Apply it and its settings once, then label each scale set that may burst. [How the label works](operations.md#how-the-label-works) says what it reads and what it writes.
+Two policies are the automation behind the label. One writes the burst side, the other opens and closes it. Apply them and their settings once, then label each scale set that may burst. [How the label works](operations.md#how-the-label-works) says what it reads and what it writes.
 
 If you set `prometheusAuthSecret`, create that Secret first, in the scale set's namespace on the burst cluster. It needs two keys, `token` and `ca.crt`:
 
@@ -282,16 +284,16 @@ Then:
 
 ```bash
 oc --context $HUB apply -f platform/hub/burst-settings.yaml
-oc --context $HUB apply -f platform/hub/policy-arc-twin.yaml
+oc --context $HUB apply -f platform/hub/policy-arc-twin.yaml -f platform/hub/policy-arc-gate.yaml
 oc --context $HUB -n openshift-gitops label applicationset arc-runners bursting.platform.io/arc=true
 ```
 
-**Check:** within a minute there's a second Application, `arc-runners-burst-<cluster>`, Synced and Healthy. The ScaledJob on the burst cluster is Ready and has no pods.
+**Check:** within a minute there's a second Application, `arc-runners-burst-<cluster>`, Synced and Healthy. On the burst cluster there's a scale set named after the primary's and the cluster, with a maximum of 0, a gate Deployment with 0 replicas and a ScaledObject that's Ready.
 
 ```bash
-oc --context $HUB -n openshift-gitops get policy burst-arc-twin      # Compliant
+oc --context $HUB -n openshift-gitops get policy burst-arc-twin burst-arc-gate      # both Compliant
 oc --context $HUB -n openshift-gitops get applications.argoproj.io | grep arc-runners
-oc --context $BURST -n $NS get scaledjob
+oc --context $BURST -n $NS get autoscalingrunnerset,deployment,scaledobject
 ```
 
 ## 9. Prove it
@@ -305,7 +307,7 @@ watch "oc --context $PRIMARY -n $NS get pods"
 watch "oc --context $BURST -n $NS get pods"
 ```
 
-**Check:** 4 pods on the primary straight away. About three minutes later, pods appear on the burst cluster and two jobs' summaries name it.
+**Check:** 4 pods on the primary straight away. About three minutes later the gate Deployment goes to 1, the burst scale set's maximum goes up, and exactly 2 runner pods appear on the burst cluster. Two jobs' summaries name it.
 
 The jobs are five minutes long on purpose. The burst only starts after the primary has been full for `full-for`, so shorter jobs would finish on the primary before it's needed.
 
@@ -316,5 +318,5 @@ After that, send your developers [their page](developers.md).
 Each scale set bursts on its own, and they share the controller, KEDA, the policy and the settings.
 
 1. Copy `apps/arc-runners-appset.yaml` to a new file. Change the ApplicationSet name, the template name, the namespace, `releaseName` and the values.
-2. Set `NS` to the new namespace and apply `platform/arc/access.yaml` with that namespace in it.
+2. Set `NS` to the new namespace and apply `platform/arc/access.yaml` on the primary with that namespace in it.
 3. Repeat steps 6 to 9.

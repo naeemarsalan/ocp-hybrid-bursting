@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2172 1330" width="2172" height="1330" role="img" aria-label="A label on the ARC scale set&#x27;s ApplicationSet makes an ACM policy generate a twin and Argo CD syncs it to the burst cluster. At run time ARC on the primary takes jobs up to its maximum and reports how busy it is. When Prometheus shows it full, KEDA on the burst cluster starts extra runners that pull the waiting jobs.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2172 1330" width="2172" height="1330" role="img" aria-label="A label on the ARC scale set&#x27;s ApplicationSet makes an ACM policy generate a twin: the same scale set on the burst cluster, closed. At run time ARC on the primary takes jobs up to its maximum and reports how busy it is. When Prometheus shows it full, KEDA opens the burst scale set and ARC there takes the waiting jobs.">
 <defs><filter id="shadow" x="-8%" y="-12%" width="116%" height="132%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.12"/></filter><marker id="red" markerWidth="16" markerHeight="16" refX="13" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2L14 8L2 14Z" fill="#ee0000"/></marker><marker id="grey" markerWidth="16" markerHeight="16" refX="13" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2L14 8L2 14Z" fill="#6a6e73"/></marker></defs>
 <rect width="2172" height="1330" fill="#f7f7f7"/>
 <rect x="24" y="28" width="2124" height="1258" rx="22" fill="#fafafa" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
@@ -13,7 +13,7 @@
 <path d="M1280 728.0H1315" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
 <path d="M1701 728.0H1736" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9" marker-end="url(#red)"/>
 <path d="M1928.0 622V616Q1928.0 596 1908.0 596H685.0Q665.0 596 665.0 616V790" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9" marker-end="url(#red)"/>
-<path d="M1928.0 962V912" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9" marker-end="url(#red)"/>
+<path d="M1928.0 962V912" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
 <path d="M1736 1068.0H1280" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
 <path d="M62 1250H118" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
 <path d="M236 1250H292" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9" marker-end="url(#red)"/>
@@ -30,8 +30,8 @@
 <text x="665.0" y="242" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">ACM policy</text>
 <path d="M6 0H42L58 16V64H6Z M42 0V16H58 M18 28H38 M18 40H46 M18 52H34" transform="translate(517 278)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="605" y="292" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">finds the label</text>
-<text x="605" y="325" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">writes a twin: burst</text>
-<text x="605" y="358" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">runners, same scale set</text>
+<text x="605" y="325" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">writes a twin: the same</text>
+<text x="605" y="358" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">scale set, closed</text>
 <rect x="536.0" y="414" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
 <text x="665.0" y="442" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">twin generated</text>
 <rect x="904" y="200" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
@@ -93,24 +93,24 @@
 <text x="1507.0" y="672" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">KEDA, burst</text>
 <path d="M4 60V44H18V60Z M26 60V28H40V60Z M48 60V10H62V60Z" transform="translate(1359 708)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1447" y="722" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">full for two minutes?</text>
-<text x="1447" y="755" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">start runners</text>
-<text x="1447" y="788" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">never asks GitHub</text>
+<text x="1447" y="755" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">opens the gate, and a</text>
+<text x="1447" y="788" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">policy lifts maxRunners</text>
 <rect x="1378.0" y="844" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
 <text x="1507.0" y="872" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">asks every 30 s</text>
 <rect x="1746" y="630" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
-<text x="1928.0" y="672" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Burst runners</text>
+<text x="1928.0" y="672" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">ARC, burst</text>
 <path d="M4 4H28V28H4Z M36 4H60V28H36Z M4 36H28V60H4Z M36 36H60V60H36Z" transform="translate(1780 708)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="1868" y="722" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">one pod per job</text>
-<text x="1868" y="755" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">zero pods until the</text>
-<text x="1868" y="788" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">primary is full</text>
+<text x="1868" y="722" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">the same scale set</text>
+<text x="1868" y="755" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">closed until the gate</text>
+<text x="1868" y="788" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">opens, one pod per job</text>
 <rect x="1799.0" y="844" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
 <text x="1928.0" y="872" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">0 to burst max</text>
 <rect x="1746" y="970" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
 <text x="1928.0" y="1012" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">GitHub credential</text>
 <path d="M8 28H56V62H8Z M18 28V18C18 -2 46 -2 46 18V28 M32 40V50" transform="translate(1780 1048)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1868" y="1062" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">ARC&#x27;s own Secret</text>
-<text x="1868" y="1095" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">a burst runner uses it</text>
-<text x="1868" y="1128" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">once, to register</text>
+<text x="1868" y="1095" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">the same on both</text>
+<text x="1868" y="1128" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">clusters</text>
 <rect x="1799.0" y="1184" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
 <text x="1928.0" y="1212" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">jobs never see it</text>
 <circle cx="62" cy="200" r="20" fill="#ee0000" stroke="#fafafa" stroke-width="4"/>
@@ -128,7 +128,7 @@
 <circle cx="1746" cy="630" r="20" fill="#ee0000" stroke="#fafafa" stroke-width="4"/>
 <text x="1746" y="637.5" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#ffffff" font-weight="700" text-anchor="middle">7</text>
 <text x="1102.0" y="942" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">busy and maximum runners</text>
-<text x="695.0" y="586" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">burst runners connect out and pull one waiting job each</text>
+<text x="695.0" y="586" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">ARC on the burst cluster takes the jobs still waiting</text>
 <text x="132" y="1256" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">always</text>
 <text x="306" y="1256" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">only while bursting</text>
 <text x="2110" y="1256" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="end">Numbers match the walkthrough in the README</text>
