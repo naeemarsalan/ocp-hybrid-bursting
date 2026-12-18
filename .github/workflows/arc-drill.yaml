@@ -3,7 +3,7 @@
 name: arc-drill
 on:
   push:
-    branches: [arc-burst]
+    branches: [arc-gated]
     paths: [.github/workflows/arc-drill.yaml]
 permissions: {}
 jobs:
