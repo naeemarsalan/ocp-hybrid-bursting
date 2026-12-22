@@ -1,0 +1,69 @@
+# What a cluster must have before a runner can start there: the namespace, the
+# SCC binding for GitHub's runner image and the ConfigMap the runner template
+# mounts. Bound to the home cluster and to every burst cluster, so a new burst
+# cluster is prepared by labelling it. The GitHub credential Secret is not
+# here: create it by hand or with your secret manager.
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: ci-runner-prereqs
+  namespace: openshift-gitops
+spec:
+  disabled: false
+  remediationAction: enforce
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: ci-runner-prereqs
+        spec:
+          remediationAction: enforce
+          severity: medium
+          object-templates:
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: v1
+                kind: Namespace
+                metadata: { name: ci-runners }
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: rbac.authorization.k8s.io/v1
+                kind: RoleBinding
+                metadata: { name: runners-nonroot, namespace: ci-runners }
+                roleRef:
+                  apiGroup: rbac.authorization.k8s.io
+                  kind: ClusterRole
+                  name: system:openshift:scc:nonroot-v2
+                subjects:
+                  - { apiGroup: rbac.authorization.k8s.io, kind: Group, name: 'system:serviceaccounts:ci-runners' }
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: { name: ci-hook, namespace: ci-runners }
+                data:
+                  pre-script.sh: |
+                    #!/bin/bash
+                    # Runs before every job. A real one would check the workflow first.
+                    echo "::notice title=Job hook::runner $RUNNER_NAME on platform $CI_PLATFORM"
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: PlacementBinding
+metadata: { name: ci-runner-prereqs-home, namespace: openshift-gitops }
+placementRef:
+  apiGroup: cluster.open-cluster-management.io
+  kind: Placement
+  name: burst-primary
+subjects:
+  - { apiGroup: policy.open-cluster-management.io, kind: Policy, name: ci-runner-prereqs }
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: PlacementBinding
+metadata: { name: ci-runner-prereqs-burst, namespace: openshift-gitops }
+placementRef:
+  apiGroup: cluster.open-cluster-management.io
+  kind: Placement
+  name: burst-targets
+subjects:
+  - { apiGroup: policy.open-cluster-management.io, kind: Policy, name: ci-runner-prereqs }

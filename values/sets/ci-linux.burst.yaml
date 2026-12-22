@@ -1,0 +1,5 @@
+# On a burst cluster the same scale set is closed until the gate opens it,
+# and it answers to the home scale set's name through this label.
+minRunners: 0
+maxRunners: 0
+scaleSetLabels: [ci-linux]

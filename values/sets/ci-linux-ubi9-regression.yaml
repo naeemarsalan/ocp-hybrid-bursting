@@ -1,0 +1,5 @@
+# A fixed-size pool. It shares its labels with the other ubi9 pool, and the
+# list includes the main pool's name.
+minRunners: 2
+maxRunners: 2
+scaleSetLabels: [self-hosted, ci-linux-ubi9, ci-linux, ubi9, redhat, linux, x64]

@@ -1,0 +1,3 @@
+# The main pool. A warm minimum and a fixed maximum, what the home cluster holds.
+minRunners: 2
+maxRunners: 4

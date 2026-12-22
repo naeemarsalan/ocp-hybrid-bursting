@@ -1,0 +1,71 @@
+# Every scale set on the home cluster, and the main one again on each burst
+# cluster. The values come from Git: values/base.yaml, then the scale set's
+# file, then its .burst file where the cluster has the burst role.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: ci-runners
+  namespace: openshift-gitops
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - { set: ci-linux }
+                - { set: ci-linux-ubi9 }
+                - { set: ci-linux-ubi9-regression }
+          - clusterDecisionResource:
+              configMapRef: acm-placement
+              labelSelector:
+                matchLabels:
+                  cluster.open-cluster-management.io/placement: burst-primary
+              requeueAfterSeconds: 60
+              values: { role: home }
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - { set: ci-linux }
+          - clusterDecisionResource:
+              configMapRef: acm-placement
+              labelSelector:
+                matchLabels:
+                  cluster.open-cluster-management.io/placement: burst-targets
+              requeueAfterSeconds: 60
+              values: { role: burst }
+  template:
+    metadata:
+      name: '{{ .set }}-{{ .values.role }}-{{ .name }}'
+    spec:
+      project: default
+      destination:
+        server: '{{ .server }}'
+        namespace: ci-runners
+      sources:
+        - repoURL: ghcr.io/actions/actions-runner-controller-charts
+          chart: gha-runner-scale-set
+          targetRevision: 0.15.1
+          helm:
+            releaseName: '{{ .set }}'
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - $values/values/base.yaml
+              - $values/values/sets/{{ .set }}.yaml
+              - $values/values/sets/{{ .set }}.{{ .values.role }}.yaml
+            parameters:
+              # GitHub wants each scale set's name to be unique.
+              - name: runnerScaleSetName
+                value: '{{ if eq .values.role "burst" }}{{ .set }}-{{ .name }}{{ else }}{{ .set }}{{ end }}'
+        - repoURL: git@github.com:naeemarsalan/ocp-hybrid-bursting.git
+          targetRevision: arc-overlays
+          ref: values
+      # The gate writes maxRunners on a burst cluster, so Argo CD leaves it alone.
+      ignoreDifferences:
+        - { group: actions.github.com, kind: AutoscalingRunnerSet, jsonPointers: [/spec/maxRunners] }
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [RespectIgnoreDifferences=true]
+        retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }

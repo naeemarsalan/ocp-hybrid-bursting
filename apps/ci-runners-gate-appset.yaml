@@ -1,0 +1,42 @@
+# The gate for the main scale set, on each burst cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: ci-runners-gate
+  namespace: openshift-gitops
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusterDecisionResource:
+        configMapRef: acm-placement
+        labelSelector:
+          matchLabels:
+            cluster.open-cluster-management.io/placement: burst-targets
+        requeueAfterSeconds: 60
+  template:
+    metadata:
+      name: 'ci-linux-gate-{{ .name }}'
+    spec:
+      project: default
+      destination:
+        server: '{{ .server }}'
+        namespace: ci-runners
+      source:
+        repoURL: git@github.com:naeemarsalan/ocp-hybrid-bursting.git
+        targetRevision: arc-overlays
+        path: charts/burst-gate
+        helm:
+          releaseName: burst-gate
+          parameters:
+            - { name: scaleSetName, value: ci-linux }
+            - { name: burstScaleSet, value: 'ci-linux-{{ .name }}' }
+            - { name: prometheus.url, value: https://prometheus.example.com }
+            - { name: burstRunners, value: '10' }
+            - { name: fullFor, value: 2m }
+      ignoreDifferences:
+        - { group: apps, kind: Deployment, jsonPointers: [/spec/replicas] }
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [RespectIgnoreDifferences=true]
+        retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 3m } }

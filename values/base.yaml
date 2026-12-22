@@ -1,0 +1,72 @@
+# Shared by every scale set on every cluster. A scale set adds values/sets/<set>.yaml,
+# and a cluster with the burst role adds values/sets/<set>.burst.yaml on top.
+githubConfigUrl: https://github.com/naeemarsalan/ocp-hybrid-bursting
+githubConfigSecret: github-runner
+
+# Argo CD renders the chart without cluster access, so the chart can't look
+# the controller up by itself.
+controllerServiceAccount:
+  namespace: arc-systems
+  name: arc-gha-rs-controller
+
+# A reduced label set on the listener metrics. The gate only needs "name" on
+# gha_busy_runners and gha_max_runners.
+listenerMetrics:
+  counters:
+    gha_started_jobs_total:
+      labels: [repository, organization, job_name, event_name, job_workflow_name, job_workflow_target]
+    gha_completed_jobs_total:
+      labels: [repository, organization, job_name, event_name, job_result, job_workflow_name, job_workflow_target]
+  gauges:
+    gha_assigned_jobs: { labels: [name, namespace, organization] }
+    gha_running_jobs: { labels: [name, namespace, organization] }
+    gha_registered_runners: { labels: [name, namespace, organization] }
+    gha_busy_runners: { labels: [name, namespace, organization] }
+    gha_idle_runners: { labels: [name, namespace, organization] }
+    gha_desired_runners: { labels: [name, namespace, organization] }
+    gha_min_runners: { labels: [name, namespace, organization] }
+    gha_max_runners: { labels: [name, namespace, organization] }
+  histograms:
+    gha_job_startup_duration_seconds:
+      labels: [organization, job_name, event_name, job_workflow_name]
+      buckets: [300, 600, 3600]
+    gha_job_execution_duration_seconds:
+      labels: [organization, job_name, event_name, job_result, job_workflow_name]
+      buckets: [3600, 7200, 10800, 14400, 18000, 21600]
+
+listenerTemplate:
+  metadata:
+    annotations:
+      prometheus.io/path: /metrics
+      prometheus.io/port: "8080"
+      prometheus.io/scrape: "true"
+  spec:
+    containers:
+      - name: listener
+        resources:
+          requests: { cpu: 50m, memory: 64Mi }
+          limits: { memory: 256Mi }
+
+template:
+  spec:
+    securityContext:
+      runAsUser: 1001
+    containers:
+      - name: runner
+        image: ghcr.io/actions/actions-runner:2.339.0
+        imagePullPolicy: IfNotPresent
+        command: ["/home/runner/run.sh"]
+        env:
+          - { name: CI_PLATFORM, value: OCP }
+          # Runs before every job, from the ConfigMap the prerequisites policy delivers.
+          - { name: ACTIONS_RUNNER_HOOK_JOB_STARTED, value: /opt/runner/pre-script.sh }
+        resources:
+          requests: { cpu: 250m, memory: 512Mi }
+          limits: { memory: 2Gi }
+        volumeMounts:
+          - { name: job-hook, mountPath: /opt/runner/pre-script.sh, subPath: pre-script.sh }
+    volumes:
+      - name: job-hook
+        configMap:
+          name: ci-hook
+          items: [ { key: pre-script.sh, path: pre-script.sh } ]
