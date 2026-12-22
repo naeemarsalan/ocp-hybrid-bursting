@@ -4,6 +4,15 @@ You run GitHub's Actions Runner Controller (ARC) on your own OpenShift cluster, 
 
 One label on the scale set turns it on. Developers change nothing. ARC runs the runners on both clusters, and the decision to open comes from ARC's own metrics on the primary, so nothing asks GitHub how long the queue is. It's built from ARC, KEDA, Argo CD, Prometheus and Open Cluster Management (the upstream of ACM), with no service of its own to maintain.
 
+**This branch delivers the same design from values files in Git, with no twin policy.** It suits a team that already keeps one values file per scale set and deploys with Argo CD:
+
+- `values/base.yaml` is shared, `values/sets/<set>.yaml` sizes one scale set, and `values/sets/<set>.burst.yaml` is what changes on a burst cluster.
+- `apps/ci-runners-appset.yaml` installs every scale set on the home cluster and the main one, closed, on each burst cluster.
+- `apps/ci-runners-gate-appset.yaml` installs the gate that opens it.
+- `platform/hub/policy-runner-prereqs.yaml` prepares a cluster before runners start there: namespace, SCC binding and the ConfigMap the runner template mounts.
+
+The guide below still describes the label and twin policy from [the arc-gated branch](https://github.com/naeemarsalan/ocp-hybrid-bursting/tree/arc-gated).
+
 | You want to | Read |
 |---|---|
 | Set it up | [docs/deploy.md](docs/deploy.md) |
