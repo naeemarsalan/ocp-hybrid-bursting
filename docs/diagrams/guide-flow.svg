@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2172 960" width="2172" height="960" role="img" aria-label="A job asks for the primary scale set by name. The burst scale set carries that name as a scale set label, so GitHub can give the job to either one. The burst scale set stays closed until KEDA sees that the primary has been full for two minutes and opens the gate.">
+<defs><filter id="shadow" x="-8%" y="-12%" width="116%" height="132%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.12"/></filter><marker id="red" markerWidth="16" markerHeight="16" refX="13" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2L14 8L2 14Z" fill="#ee0000"/></marker><marker id="grey" markerWidth="16" markerHeight="16" refX="13" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2L14 8L2 14Z" fill="#6a6e73"/></marker></defs>
+<rect width="2172" height="960" fill="#f7f7f7"/>
+<rect x="24" y="28" width="2124" height="888" rx="22" fill="#fafafa" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1086.0" y="100" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="42" fill="#151515" font-weight="700" text-anchor="middle">How a job reaches the burst scale set</text>
+<path d="M438 483.0H473" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<path d="M857 463.0C897 463.0 867 298.0 894 298.0" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<path d="M857 503.0C897 503.0 867 668.0 894 668.0" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9" marker-end="url(#red)"/>
+<path d="M1280 298.0H1315" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<path d="M1701 298.0H1736" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<path d="M1928.0 468V560" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9" marker-end="url(#red)"/>
+<path d="M1734 668.0H1278" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9" marker-end="url(#red)"/>
+<path d="M62 890H118" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<path d="M236 890H292" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="12 9" marker-end="url(#red)"/>
+<text x="62" y="168" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="24" fill="#6a6e73" font-weight="700" text-anchor="start">Where a job can run</text>
+<text x="1325" y="168" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="24" fill="#6a6e73" font-weight="700" text-anchor="start">What opens the burst scale set</text>
+<rect x="62" y="385" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="244.0" y="427" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Workflow</text>
+<path d="M6 0H42L58 16V64H6Z M42 0V16H58 M18 28H38 M18 40H46 M18 52H34" transform="translate(96 463)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="184" y="477" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">a job asks for</text>
+<text x="184" y="510" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">runs-on: ci-linux</text>
+<text x="184" y="543" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">nothing else changes</text>
+<rect x="483" y="385" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="665.0" y="427" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">GitHub Actions</text>
+<path d="M32 3A29 29 0 1 1 31.9 3Z M3 32H61 M32 3C14 20 14 44 32 61 M32 3C50 20 50 44 32 61" transform="translate(517 463)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="605" y="477" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">offers the job to any</text>
+<text x="605" y="510" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">scale set whose name</text>
+<text x="605" y="543" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">or label matches</text>
+<rect x="536.0" y="599" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="665.0" y="627" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">the queue</text>
+<rect x="904" y="200" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1086.0" y="242" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Primary scale set</text>
+<path d="M2 6H62V28H2Z M2 36H62V58H2Z M12 17H30 M12 47H30 M50 17H52 M50 47H52" transform="translate(938 278)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1026" y="292" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">name: ci-linux</text>
+<text x="1026" y="325" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">the one you run today,</text>
+<text x="1026" y="358" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">on the primary cluster</text>
+<rect x="957.0" y="414" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="1086.0" y="442" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">takes jobs to its max</text>
+<rect x="904" y="570" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1086.0" y="612" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Burst scale set</text>
+<path d="M4 4H28V28H4Z M36 4H60V28H36Z M4 36H28V60H4Z M36 36H60V60H36Z" transform="translate(938 648)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1026" y="662" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">name: ci-linux-burst</text>
+<text x="1026" y="695" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">label: ci-linux</text>
+<text x="1026" y="728" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">maxRunners: 0</text>
+<rect x="957.0" y="784" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="1086.0" y="812" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">closed until opened</text>
+<rect x="1325" y="200" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1507.0" y="242" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Prometheus</text>
+<path d="M4 2V60H62 M14 46L28 30L40 38L58 12" transform="translate(1359 278)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1447" y="292" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">holds the primary</text>
+<text x="1447" y="325" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">listener&#x27;s metrics</text>
+<text x="1447" y="358" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">gha_busy_runners</text>
+<rect x="1378.0" y="414" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="1507.0" y="442" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">is the primary full?</text>
+<rect x="1746" y="200" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1928.0" y="242" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">KEDA</text>
+<path d="M4 60V44H18V60Z M26 60V28H40V60Z M48 60V10H62V60Z" transform="translate(1780 278)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1868" y="292" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">asks every 30 s: all</text>
+<text x="1868" y="325" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">primary runners busy</text>
+<text x="1868" y="358" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">for two minutes?</text>
+<rect x="1799.0" y="414" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="1928.0" y="442" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">yes or no</text>
+<rect x="1746" y="570" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1928.0" y="612" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Gate</text>
+<path d="M8 28H56V62H8Z M18 28V18C18 -2 46 -2 46 18V28 M32 40V50" transform="translate(1780 648)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1868" y="662" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">a Deployment, 0 or 1</text>
+<text x="1868" y="695" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">1 lifts maxRunners</text>
+<text x="1868" y="728" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">0 sets it back to 0</text>
+<rect x="1799.0" y="784" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="1928.0" y="812" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">open or closed</text>
+<circle cx="904" cy="200" r="20" fill="#ee0000" stroke="#fafafa" stroke-width="4"/>
+<text x="904" y="207.5" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<circle cx="904" cy="570" r="20" fill="#ee0000" stroke="#fafafa" stroke-width="4"/>
+<text x="904" y="577.5" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<circle cx="1325" cy="200" r="20" fill="#ee0000" stroke="#fafafa" stroke-width="4"/>
+<text x="1325" y="207.5" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<circle cx="1746" cy="200" r="20" fill="#ee0000" stroke="#fafafa" stroke-width="4"/>
+<text x="1746" y="207.5" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+<circle cx="1746" cy="570" r="20" fill="#ee0000" stroke="#fafafa" stroke-width="4"/>
+<text x="1746" y="577.5" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+<text x="1507.0" y="650.0" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="middle">sets maxRunners to 10</text>
+<circle cx="1328" cy="712.0" r="20" fill="#ee0000" stroke="#fafafa" stroke-width="4"/>
+<text x="1328" y="719.5" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#ffffff" font-weight="700" text-anchor="middle">6</text>
+<text x="1354" y="719.0" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">closes 5 min after the</text>
+<text x="1354" y="745.0" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">primary has room again</text>
+<text x="132" y="896" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">always</text>
+<text x="306" y="896" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="start">only while bursting</text>
+<text x="2110" y="896" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#6a6e73" font-weight="400" text-anchor="end">Numbers match How the Burst Works</text>
+</svg>
