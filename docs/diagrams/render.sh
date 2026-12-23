@@ -2,7 +2,7 @@
 # Regenerates the SVGs here and the PNGs in ../../images. Needs python3 and Chrome.
 set -e
 cd "$(dirname "$0")"
-for d in arc-burst guide-flow guide-acm; do
+for d in arc-burst guide-jobs guide-gate guide-placement; do
   [ -f $d.py ] || continue
   python3 $d.py
   read -r w h < <(sed -nE '1s/.* width="([0-9]+)" height="([0-9]+)".*/\1 \2/p' $d.svg)

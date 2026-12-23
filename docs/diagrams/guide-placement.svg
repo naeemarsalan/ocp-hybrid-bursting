@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1330 900" width="1330" height="900" role="img" aria-label="One label on each managed cluster says whether it is the primary or a burst target. A Placement per role turns the label into a list of clusters. Argo CD installs that role&#x27;s values there, and a Policy prepares the targets.">
+<defs><filter id="shadow" x="-8%" y="-12%" width="116%" height="132%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.12"/></filter><marker id="red" markerWidth="16" markerHeight="16" refX="13" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2L14 8L2 14Z" fill="#ee0000"/></marker><marker id="grey" markerWidth="16" markerHeight="16" refX="13" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M2 2L14 8L2 14Z" fill="#6a6e73"/></marker></defs>
+<rect width="1330" height="900" fill="#f7f7f7"/>
+<rect x="24" y="28" width="1282" height="828" rx="22" fill="#fafafa" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="665.0" y="100" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="42" fill="#151515" font-weight="700" text-anchor="middle">Placing the scale sets with ACM</text>
+<path d="M438 298.0H473" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<path d="M859 298.0H894" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<path d="M438 668.0H473" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<path d="M859 668.0H894" fill="none" stroke="#ee0000" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
+<text x="62" y="168" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="24" fill="#6a6e73" font-weight="700" text-anchor="start">On the hub</text>
+<text x="904" y="168" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="24" fill="#6a6e73" font-weight="700" text-anchor="start">On the managed clusters</text>
+<rect x="62" y="200" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="244.0" y="242" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Placement</text>
+<path d="M32 3A29 29 0 1 1 31.9 3Z M32 3V19 M32 45V61 M3 32H19 M45 32H61" transform="translate(96 278)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="184" y="292" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">burst-primary</text>
+<text x="184" y="325" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">selects clusters with</text>
+<text x="184" y="358" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">role=primary</text>
+<rect x="115.0" y="414" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="244.0" y="442" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">label becomes a list</text>
+<rect x="483" y="200" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="665.0" y="242" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">ApplicationSet</text>
+<path d="M56 24A26 26 0 0 0 10 20 M10 6V20H24 M8 40A26 26 0 0 0 54 44 M54 58V44H40" transform="translate(517 278)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="605" y="292" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">ARC chart with</text>
+<text x="605" y="325" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">primary.yaml</text>
+<text x="605" y="358" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">one app per cluster</text>
+<rect x="536.0" y="414" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="665.0" y="442" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">Argo CD installs</text>
+<rect x="904" y="200" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1086.0" y="242" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Primary cluster</text>
+<path d="M2 6H62V28H2Z M2 36H62V58H2Z M12 17H30 M12 47H30 M50 17H52 M50 47H52" transform="translate(938 278)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1026" y="292" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">primary scale set</text>
+<text x="1026" y="325" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">runs jobs as it</text>
+<text x="1026" y="358" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">does today</text>
+<rect x="957.0" y="414" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="1086.0" y="442" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">role=primary</text>
+<rect x="62" y="570" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="244.0" y="612" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Placement</text>
+<path d="M32 3A29 29 0 1 1 31.9 3Z M32 3V19 M32 45V61 M3 32H19 M45 32H61" transform="translate(96 648)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="184" y="662" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">burst-targets</text>
+<text x="184" y="695" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">selects clusters with</text>
+<text x="184" y="728" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">role=target</text>
+<rect x="115.0" y="784" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="244.0" y="812" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">label becomes a list</text>
+<rect x="483" y="570" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="665.0" y="612" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">ApplicationSet, Policy</text>
+<path d="M6 0H42L58 16V64H6Z M42 0V16H58 M18 28H38 M18 40H46 M18 52H34" transform="translate(517 648)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="605" y="662" font-family="'Red Hat Mono','Liberation Mono',Menlo,Consolas,monospace" font-size="18" fill="#151515" font-weight="400" text-anchor="start">burst.yaml</text>
+<text x="605" y="695" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">plus the gate, KEDA</text>
+<text x="605" y="728" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">and the prerequisites</text>
+<rect x="536.0" y="784" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="665.0" y="812" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">installs and prepares</text>
+<rect x="904" y="570" width="364" height="196" rx="12" fill="#ffffff" stroke="#c7c7c7" stroke-width="1.4" filter="url(#shadow)"/>
+<text x="1086.0" y="612" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="27" fill="#151515" font-weight="700" text-anchor="middle">Burst cluster</text>
+<path d="M4 4H28V28H4Z M36 4H60V28H36Z M4 36H28V60H4Z M36 36H60V60H36Z" transform="translate(938 648)" fill="none" stroke="#ee0000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1026" y="662" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">burst scale set</text>
+<text x="1026" y="695" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">and gate, closed</text>
+<text x="1026" y="728" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="21" fill="#151515" font-weight="400" text-anchor="start">until needed</text>
+<rect x="957.0" y="784" width="258" height="44" rx="8" fill="#fafafa" stroke="#ee0000" stroke-width="2"/>
+<text x="1086.0" y="812" font-family="'Red Hat Display','Red Hat Text',Arial,sans-serif" font-size="18" fill="#be0000" font-weight="700" text-anchor="middle">role=target</text>
+</svg>
